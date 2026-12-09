@@ -4212,7 +4212,7 @@
       },
       "jugadas": {
         "title": "Jugades",
-        "description": "Crea i anima jugades tàctiques de l'equip (playbook)."
+        "description": "Banc de jugades del club: crea i anima jugades per fotogrames."
       },
       "planificacion": {
         "title": "Planificació d'entrenaments",
@@ -4410,9 +4410,9 @@
         "title": "Formacions",
         "description": "Plantilles de formació personalitzades del cos tècnic."
       },
-      "jugadas": {
-        "title": "Jugades",
-        "description": "Banc de jugades de l'equip: crea i anima jugades per fotogrames."
+      "playbook_equipo": {
+        "title": "Playbook",
+        "description": "Les jugades del teu equip amb el seu senyal, a punt per al partit."
       },
       "estadisticas_equipo": {
         "title": "Estadístiques per equip",
@@ -4726,7 +4726,9 @@
       "cancel": "Cancel·la",
       "confirm": "Guarda",
       "toast_set": "Senya actualitzada."
-    }
+    },
+    "pick_team": "Tria un equip per a obrir el seu playbook.",
+    "no_teams": "No tens equips en la temporada activa."
   },
   "reconsent": {
     "title": "Renova els teus consentiments",
