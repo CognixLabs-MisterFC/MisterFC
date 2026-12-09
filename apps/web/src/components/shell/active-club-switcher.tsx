@@ -26,8 +26,14 @@ type Props = {
 };
 
 /**
- * Si el user pertenece a un único club: pinta el nombre como texto.
+ * Si el user pertenece a un único club: escudo + nombre, como texto.
  * Si pertenece a varios: dropdown para cambiar.
+ *
+ * Con un solo club NO se pinta la etiqueta «Club activo» (decisión de Jose,
+ * 09-12-2026): «activo» sugiere que hay otro que elegir, y no lo hay. Antes salía
+ * justo al revés: la etiqueta solo la veía quien NO podía cambiar de club. Con
+ * varios, la etiqueta sigue como título del menú. Lo vigila el censo
+ * `packages/core/src/shell/__tests__/cabecera-club-activo-censo.test.ts`.
  */
 export function ActiveClubSwitcher({ clubs, activeClubId, labels }: Props) {
   const [pending, startTransition] = useTransition();
@@ -41,9 +47,6 @@ export function ActiveClubSwitcher({ clubs, activeClubId, labels }: Props) {
           name={active.club.name}
           className="size-6"
         />
-        <span className="text-xs uppercase tracking-widest text-zinc-400">
-          {labels.label}
-        </span>
         <span className="font-medium text-white">{active.club.name}</span>
       </div>
     );
