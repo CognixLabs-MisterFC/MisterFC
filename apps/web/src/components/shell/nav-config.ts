@@ -190,9 +190,9 @@ export const NAV: readonly NavEntry[] = [
       { key: 'convocatorias', href: '/convocatorias', icon: Megaphone, roles: ALL },
       { key: 'formaciones', href: '/formaciones', icon: LayoutGrid, roles: STAFF },
       // 09-12-2026 — Playbook DEL EQUIPO, en el hueco que dejó «Jugadas» (que volvió a
-      // Entrenamientos). La entrada no lleva equipo: /playbook-equipo resuelve los del
+      // Entrenamientos). La entrada no lleva equipo: /partidos/playbook resuelve los del
       // usuario y con uno solo va directo; con varios, selector (decisión de Jose).
-      { key: 'playbook_equipo', href: '/playbook-equipo', icon: BookOpen, roles: STAFF },
+      { key: 'playbook_equipo', href: '/partidos/playbook', icon: BookOpen, roles: STAFF },
       { key: 'estadisticas_equipo', href: '/estadisticas-equipo', icon: BarChart3, roles: STAFF },
     ],
   },

@@ -7,6 +7,10 @@
  *  - varios    → selector.
  *  - 0         → estado vacío.
  *
+ * Vive DEBAJO de /partidos y no como ruta de primer nivel: toda carpeta de primer
+ * nivel tendría que estar en `is_reserved_slug` (censo `slugs-reservados-censo`),
+ * y eso es una migración. Colgada del hub no reserva nada.
+ *
  * Los equipos salen de `loadStatsTeams`, que resuelve justo «qué equipos de la
  * temporada activa ve este rol» (entrenador: los suyos por team_staff; dirección y
  * coordinación: todos los del club). Se reutiliza en vez de copiar la consulta.
@@ -20,7 +24,7 @@ import { STAFF_ROLES, type Role } from '@misterfc/core';
 import { loadShellContext } from '@/lib/auth-shell';
 import { Link } from '@/i18n/navigation';
 import { Card, CardContent } from '@/components/ui/card';
-import { loadStatsTeams } from '../estadisticas-equipo/queries';
+import { loadStatsTeams } from '../../estadisticas-equipo/queries';
 
 type Props = {
   params: Promise<{ locale: string }>;

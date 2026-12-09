@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  *
  * Decisión de Jose, 09-12-2026: «Jugadas» (banco del club, /jugadas) sale del hub
  * Partidos y vuelve a Entrenamientos; en su hueco de Partidos entra «Playbook», que
- * lleva al playbook DEL EQUIPO por /playbook-equipo (1 equipo → directo; varios →
+ * lleva al playbook DEL EQUIPO por /partidos/playbook (1 equipo → directo; varios →
  * selector). Ya se movió una vez en sentido contrario (E-9) sin que nada lo notara.
  *
  * Lee el fuente porque `apps/web` no tiene runner (mismo patrón que
@@ -39,7 +39,7 @@ function hijos(hub: string): string[] {
   return [...NAV.slice(desde, hasta).matchAll(/\{\s*key: '(\w+)'/g)].map((m) => m[1] as string);
 }
 
-const PAGE = join(ROOT, 'apps/web/src/app/[locale]/(authenticated)/playbook-equipo/page.tsx');
+const PAGE = join(ROOT, 'apps/web/src/app/[locale]/(authenticated)/partidos/playbook/page.tsx');
 
 describe('hubs: «Jugadas» en Entrenamientos y «Playbook» en Partidos', () => {
   it('control positivo: encuentra los hijos de los dos hubs', () => {
@@ -56,7 +56,7 @@ describe('hubs: «Jugadas» en Entrenamientos y «Playbook» en Partidos', () =>
     const p = hijos('partidos');
     expect(p.indexOf('playbook_equipo')).toBe(p.indexOf('formaciones') + 1);
     expect(p.indexOf('estadisticas_equipo')).toBe(p.indexOf('playbook_equipo') + 1);
-    expect(NAV).toMatch(/key: 'playbook_equipo', href: '\/playbook-equipo'/);
+    expect(NAV).toMatch(/key: 'playbook_equipo', href: '\/partidos\/playbook'/);
   });
 
   it('la entrada existe y lleva al playbook del equipo', () => {
