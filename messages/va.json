@@ -4698,7 +4698,8 @@
     "not_shared_badge": "Només staff",
     "selected": {
       "title": "Jugades de l'equip",
-      "empty": "Aquest equip encara no té jugades. Afig-les del banc."
+      "empty": "Aquest equip encara no té jugades. Afig-les del banc.",
+      "empty_filtered": "No hi ha jugades d'aquest tipus en el playbook de l'equip."
     },
     "add": {
       "title": "Afegir del banc",
@@ -4728,7 +4729,11 @@
       "toast_set": "Senya actualitzada."
     },
     "pick_team": "Tria un equip per a obrir el seu playbook.",
-    "no_teams": "No tens equips en la temporada activa."
+    "no_teams": "No tens equips en la temporada activa.",
+    "filter": {
+      "label": "Filtra per tipus",
+      "all": "Totes"
+    }
   },
   "reconsent": {
     "title": "Renova els teus consentiments",

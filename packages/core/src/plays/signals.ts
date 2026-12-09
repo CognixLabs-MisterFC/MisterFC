@@ -25,6 +25,19 @@ export function isStrategyType(v: unknown): v is StrategyType {
   return typeof v === 'string' && (STRATEGY_TYPES as readonly string[]).includes(v);
 }
 
+/**
+ * Filtro del Playbook del equipo por tipo de estrategia (decisión de Jose,
+ * 09-12-2026): «Todas» más los CUATRO tipos —un filtro que solo ofrezca dos esconde
+ * jugadas—. `tipo = null` es «Todas» y devuelve todo, también las jugadas antiguas
+ * SIN tipo (`strategy_type` NULL), que solo aparecen ahí.
+ */
+export function filterByStrategyType<T extends { strategy_type: StrategyType | null }>(
+  rows: readonly T[],
+  tipo: StrategyType | null,
+): T[] {
+  return tipo === null ? [...rows] : rows.filter((r) => r.strategy_type === tipo);
+}
+
 // ── Catálogo de señas ─────────────────────────────────────────────────────────
 export const PLAY_SIGNAL_IDS = [
   'brazo_derecho_arriba',

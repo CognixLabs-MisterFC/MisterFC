@@ -9,7 +9,13 @@
 import { notFound, redirect } from 'next/navigation';
 import { setRequestLocale, getTranslations } from 'next-intl/server';
 import { ArrowLeft } from 'lucide-react';
-import { STAFF_ROLES, createSupabaseServerClient, type Role } from '@misterfc/core';
+import {
+  STAFF_ROLES,
+  createSupabaseServerClient,
+  filterByStrategyType,
+  isStrategyType,
+  type Role,
+} from '@misterfc/core';
 import { createCookieAdapter } from '@/lib/supabase-cookies';
 import { loadShellContext } from '@/lib/auth-shell';
 import { Link } from '@/i18n/navigation';
@@ -21,10 +27,11 @@ import {
   ADDABLE_PLAYS_LIMIT,
 } from '../../../jugadas/queries';
 import { TeamPlaybookManager } from './_components/team-playbook-manager';
+import { StrategyFilter } from './_components/strategy-filter';
 
 type Props = {
   params: Promise<{ locale: string; teamId: string }>;
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; tipo?: string }>;
 };
 
 export default async function TeamPlaybookPage({ params, searchParams }: Props) {
@@ -57,7 +64,9 @@ export default async function TeamPlaybookPage({ params, searchParams }: Props) 
   const t = await getTranslations('playbook_equipo');
   const search = (sp.q ?? '').trim();
 
-  const selected = await loadTeamSelectedPlays(teamId);
+  // Filtro por tipo (09-12-2026). Un `tipo` que no es del catálogo = «Todas».
+  const tipo = isStrategyType(sp.tipo) ? sp.tipo : null;
+  const selected = filterByStrategyType(await loadTeamSelectedPlays(teamId), tipo);
   const addable = canManage ? await loadAddablePublishedPlays(clubId, teamId, search) : [];
 
   return (
@@ -91,6 +100,8 @@ export default async function TeamPlaybookPage({ params, searchParams }: Props) 
         selected={selected}
         addable={addable}
         addableTruncated={addable.length >= ADDABLE_PLAYS_LIMIT}
+        filter={<StrategyFilter teamId={teamId} current={tipo} search={search} />}
+        filtered={tipo !== null}
       />
     </div>
   );

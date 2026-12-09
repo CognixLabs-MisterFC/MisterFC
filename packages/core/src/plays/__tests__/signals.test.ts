@@ -6,6 +6,7 @@ import {
   isStrategyType,
   isPlaySignalId,
   getPlaySignal,
+  filterByStrategyType,
 } from '../signals';
 
 describe('strategy types', () => {
@@ -46,5 +47,30 @@ describe('catálogo de señas', () => {
     expect(isPlaySignalId('saludo')).toBe(false);
     expect(getPlaySignal('mano_cadera')?.id).toBe('mano_cadera');
     expect(getPlaySignal('nope')).toBeUndefined();
+  });
+});
+
+describe('filterByStrategyType — filtro del Playbook del equipo (09-12-2026)', () => {
+  const filas = [
+    { id: 'c', strategy_type: 'corner' as const },
+    { id: 'f', strategy_type: 'falta' as const },
+    { id: 'b', strategy_type: 'saque_banda' as const },
+    { id: 's', strategy_type: 'saque_centro' as const },
+    { id: 'sin', strategy_type: null },
+  ];
+
+  it('«Todas» (null) devuelve todo, también las jugadas SIN tipo', () => {
+    expect(filterByStrategyType(filas, null).map((f) => f.id)).toEqual(['c', 'f', 'b', 's', 'sin']);
+  });
+
+  it.each(STRATEGY_TYPES)('«%s» devuelve solo las de ese tipo, nunca las sin tipo', (tipo) => {
+    const r = filterByStrategyType(filas, tipo);
+    expect(r).toHaveLength(1);
+    expect(r[0]!.strategy_type).toBe(tipo);
+  });
+
+  it('cada jugada con tipo sale en exactamente UN filtro (ninguna queda escondida)', () => {
+    const vistas = STRATEGY_TYPES.flatMap((t) => filterByStrategyType(filas, t).map((f) => f.id));
+    expect(vistas.sort()).toEqual(['b', 'c', 'f', 's']);
   });
 });

@@ -15,6 +15,7 @@ import {
   getCurrentUser,
   getTeamPlaybookFromClient,
   getTeamPlayFromClient,
+  isStrategyType,
   type Play,
   type MethodologyStatus,
   type StrategyType,
@@ -201,6 +202,8 @@ export type TeamSelectedPlay = {
   shared_with_family: boolean;
   /** Seña que ESTE equipo usa para la jugada (null = pendiente de elegir). */
   signal_id: PlaySignalId | null;
+  /** Tipo de estrategia de la jugada del banco (null = jugada antigua sin tipo). */
+  strategy_type: StrategyType | null;
   updated_at: string;
 };
 
@@ -216,13 +219,21 @@ export async function loadTeamSelectedPlays(teamId: string): Promise<TeamSelecte
 
   const { data } = await supabase
     .from('team_plays')
-    .select('play_id, shared_with_family, signal_id, play:plays!inner(id, name, play, updated_at)')
+    .select(
+      'play_id, shared_with_family, signal_id, play:plays!inner(id, name, play, strategy_type, updated_at)',
+    )
     .eq('team_id', teamId);
 
   const rows = (data ?? [])
     .map((tp) => {
       const p = tp.play as unknown as
-        | { id: string; name: string | null; play: unknown; updated_at: string }
+        | {
+            id: string;
+            name: string | null;
+            play: unknown;
+            strategy_type: string | null;
+            updated_at: string;
+          }
         | null;
       if (!p) return null;
       const parsed = parsePlay(p.play);
@@ -232,6 +243,8 @@ export async function loadTeamSelectedPlays(teamId: string): Promise<TeamSelecte
         frame_count: parsed.success ? parsed.data.frames.length : 0,
         shared_with_family: tp.shared_with_family as boolean,
         signal_id: (tp.signal_id as PlaySignalId | null) ?? null,
+        // Un valor fuera del catálogo se trata como «sin tipo»: solo sale en «Todas».
+        strategy_type: isStrategyType(p.strategy_type) ? p.strategy_type : null,
         updated_at: p.updated_at,
       } satisfies TeamSelectedPlay;
     })
