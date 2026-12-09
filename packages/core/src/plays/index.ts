@@ -10,6 +10,7 @@ export {
   PLAY_SIGNAL_VIEWBOX,
   PLAY_SIGNAL_CATALOG,
   isStrategyType,
+  filterByStrategyType,
   isPlaySignalId,
   getPlaySignal,
   type StrategyType,

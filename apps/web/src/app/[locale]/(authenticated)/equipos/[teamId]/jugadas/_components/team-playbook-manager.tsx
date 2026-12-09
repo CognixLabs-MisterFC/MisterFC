@@ -7,10 +7,12 @@
  * - AÑADE jugadas publicadas del banco (buscador) a su equipo.
  * El gate real es la RLS de team_plays (JR-0). Si !canManage (p.ej. admin/coord que
  * no es staff de ESTE equipo), se muestra en solo lectura. El editor/animación no
- * cambian: las jugadas enlazan al editor/visor existentes.
+ * cambian: el NOMBRE de cada jugada del equipo enlaza a /jugadas/[id]/editar, que
+ * hace de visor en solo lectura para quien no puede editarla (09-12-2026; antes era
+ * texto muerto). La lista se puede filtrar por tipo de estrategia (`filter`).
  */
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type ReactNode } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { toast } from 'sonner';
 import { Plus, Trash2, Swords, Pencil } from 'lucide-react';
@@ -32,7 +34,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { SignalIcon } from '@/components/plays/signal-icon';
-import { useRouter } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import type { TeamSelectedPlay, AddablePlay } from '../../../../jugadas/queries';
 import { addPlayToTeam, removePlayFromTeam, setPlayShared, setPlaySignal } from '../actions';
 import { SignalPickerDialog } from './signal-picker-dialog';
@@ -43,12 +45,19 @@ export function TeamPlaybookManager({
   selected,
   addable,
   addableTruncated,
+  filter,
+  filtered,
 }: {
   teamId: string;
   canManage: boolean;
+  /** Las jugadas del equipo YA filtradas por tipo (si hay filtro). */
   selected: TeamSelectedPlay[];
   addable: AddablePlay[];
   addableTruncated: boolean;
+  /** El selector «Todas / Córner / Falta / …»; lo pinta la página (vive en la URL). */
+  filter: ReactNode;
+  /** ¿Hay un tipo elegido? Cambia el mensaje de lista vacía. */
+  filtered: boolean;
 }) {
   const t = useTranslations('playbook_equipo');
   const tJ = useTranslations('jugadas');
@@ -117,10 +126,13 @@ export function TeamPlaybookManager({
             <Swords className="size-4" aria-hidden />
             {t('selected.title')}
           </CardTitle>
+          {filter}
         </CardHeader>
         <CardContent className="text-sm">
           {selected.length === 0 ? (
-            <p className="text-muted-foreground">{t('selected.empty')}</p>
+            <p className="text-muted-foreground">
+              {filtered ? t('selected.empty_filtered') : t('selected.empty')}
+            </p>
           ) : (
             <ul className="flex flex-col divide-y divide-border">
               {selected.map((p) => {
@@ -128,9 +140,12 @@ export function TeamPlaybookManager({
                 return (
                   <li key={p.play_id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                     <div className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">
+                      <Link
+                        href={`/jugadas/${p.play_id}/editar`}
+                        className="block truncate font-medium underline-offset-4 hover:underline"
+                      >
                         {p.name ?? tJ('untitled')}
-                      </span>
+                      </Link>
                       <span className="text-xs text-muted-foreground">
                         {tList('frame_count', { count: p.frame_count })}
                       </span>

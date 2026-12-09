@@ -4698,7 +4698,8 @@
     "not_shared_badge": "Staff only",
     "selected": {
       "title": "Team plays",
-      "empty": "This team has no plays yet. Add them from the bank."
+      "empty": "This team has no plays yet. Add them from the bank.",
+      "empty_filtered": "There are no plays of this type in the team's playbook."
     },
     "add": {
       "title": "Add from bank",
@@ -4728,7 +4729,11 @@
       "toast_set": "Signal updated."
     },
     "pick_team": "Choose a team to open its playbook.",
-    "no_teams": "You have no teams in the active season."
+    "no_teams": "You have no teams in the active season.",
+    "filter": {
+      "label": "Filter by type",
+      "all": "All"
+    }
   },
   "reconsent": {
     "title": "Renew your consents",

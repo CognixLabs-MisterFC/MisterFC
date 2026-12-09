@@ -4698,7 +4698,8 @@
     "not_shared_badge": "Solo staff",
     "selected": {
       "title": "Jugadas del equipo",
-      "empty": "Este equipo aún no tiene jugadas. Añádelas del banco."
+      "empty": "Este equipo aún no tiene jugadas. Añádelas del banco.",
+      "empty_filtered": "No hay jugadas de este tipo en el playbook del equipo."
     },
     "add": {
       "title": "Añadir del banco",
@@ -4728,7 +4729,11 @@
       "toast_set": "Seña actualizada."
     },
     "pick_team": "Elige un equipo para abrir su playbook.",
-    "no_teams": "No tienes equipos en la temporada activa."
+    "no_teams": "No tienes equipos en la temporada activa.",
+    "filter": {
+      "label": "Filtrar por tipo",
+      "all": "Todas"
+    }
   },
   "reconsent": {
     "title": "Renueva tus consentimientos",
