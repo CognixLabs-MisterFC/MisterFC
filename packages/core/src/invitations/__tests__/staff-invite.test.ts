@@ -7,6 +7,7 @@ import {
   isHighClubRole,
   matchPendingByEmail,
   performStaffInvite,
+  teamStaffRoleForInvite,
   type InvitableRole,
 } from '../staff-invite';
 
@@ -505,8 +506,111 @@ describe('W-6 · crear o renovar', () => {
       role: 'entrenador_ayudante',
       club_id: CLUB,
       team_id: 'equipo-1',
+      // Sin esto el equipo no se aplica al aceptar (09-12-2026, el Infantil B).
+      team_staff_role: 'entrenador_ayudante',
       created_by: ACTOR,
     });
+  });
+
+  it('sin equipo, INSERTA sin función en el equipo', async () => {
+    let fila: Record<string, unknown> | null = null;
+    const user = clienteUsuario({ membresias: ADMIN_DIRECTOR });
+    const original = (user as unknown as { from: (t: string) => unknown }).from;
+    (user as unknown as { from: (t: string) => unknown }).from = (t: string) => {
+      const b = original(t) as Record<string, unknown>;
+      const ins = b.insert as (f: Record<string, unknown>) => unknown;
+      b.insert = (f: Record<string, unknown>) => {
+        fila = f;
+        return ins(f);
+      };
+      return b;
+    };
+    const p = puertos();
+    await performStaffInvite(
+      user,
+      clienteAdmin({}),
+      args({ teamId: null, role: 'entrenador_principal' }),
+      p.link,
+      p.sendEmail,
+      p.lookup,
+    );
+    const f = fila as unknown as Record<string, unknown> | null;
+    expect(f?.['team_id']).toBeNull();
+    expect(f?.['team_staff_role']).toBeNull();
+  });
+
+  it('renovar con equipo escribe la función, y sin equipo la BORRA', async () => {
+    const patches: Record<string, unknown>[] = [];
+    const cliente = () => {
+      const user = clienteUsuario({
+        membresias: ADMIN_DIRECTOR,
+        pendientes: [{ id: 'inv-vieja', email: 'nueva@club.es', role: 'coordinador' }],
+        pendientesDelCorreo: [{ invitation_id: 'inv-vieja' }],
+      });
+      const original = (user as unknown as { from: (t: string) => unknown }).from;
+      (user as unknown as { from: (t: string) => unknown }).from = (t: string) => {
+        const b = original(t) as Record<string, unknown>;
+        const upd = b.update as (f: Record<string, unknown>) => unknown;
+        b.update = (f: Record<string, unknown>) => {
+          patches.push(f);
+          return upd(f);
+        };
+        return b;
+      };
+      return user;
+    };
+    const p = puertos();
+    await performStaffInvite(
+      cliente(),
+      clienteAdmin({}),
+      args({ teamId: 'equipo-1', role: 'entrenador_principal' }),
+      p.link,
+      p.sendEmail,
+      p.lookup,
+    );
+    await performStaffInvite(
+      cliente(),
+      clienteAdmin({}),
+      args({ teamId: null, role: 'entrenador_principal' }),
+      p.link,
+      p.sendEmail,
+      p.lookup,
+    );
+    expect(patches).toHaveLength(2);
+    expect(patches[0]).toMatchObject({
+      team_id: 'equipo-1',
+      team_staff_role: 'entrenador_principal',
+    });
+    // La CLAVE tiene que estar, con null: si faltara, el UPDATE dejaría la función de
+    // antes colgando de una invitación ya sin equipo (y la CHECK lo rechazaría).
+    expect(patches[1]).toHaveProperty('team_staff_role', null);
+    expect(patches[1]).toHaveProperty('team_id', null);
+  });
+
+  // 09-12 · la función en el equipo sale del rol de club. Los pares son los de la
+  // CHECK `invitations_team_staff_role_consistency` (mig 20261008000000_c0_...). El
+  // pgTAP `invitacion_con_equipo_crea_team_staff.sql` acepta esos mismos pares de verdad.
+  it.each([
+    ['entrenador_principal', 'entrenador_principal'],
+    ['entrenador_ayudante', 'entrenador_ayudante'],
+    ['coordinador', 'coordinador'],
+    ['admin_club', null],
+    ['director', null],
+    ['jugador', null],
+  ] as const)('%s con equipo → %s', (rol, funcion) => {
+    expect(teamStaffRoleForInvite(rol, 'equipo-1')).toBe(funcion);
+  });
+
+  it('sin equipo no hay función, sea cual sea el rol', () => {
+    const roles: InvitableRole[] = [
+      'admin_club',
+      'director',
+      'coordinador',
+      'entrenador_principal',
+      'entrenador_ayudante',
+      'jugador',
+    ];
+    for (const r of roles) expect(teamStaffRoleForInvite(r, null)).toBeNull();
   });
 
   it('con pendiente del MISMO correo (otras mayúsculas), RENUEVA y no inserta', async () => {

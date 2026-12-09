@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../supabase/types';
 import type { Role } from '../auth/current-user';
 import { STAFF_ROLES } from '../auth/roles';
+import type { TeamStaffRole } from '../schemas/staff';
 import { inviteEmailMetadata } from './invite-email-metadata';
 import { pendingCoversEmail, type PendingInvitationRow } from './pending';
 import { recordInvitationDelivery } from './delivery';
@@ -104,6 +105,46 @@ export function invitableRoles(actor: {
     'jugador',
   ];
   return actor.isOwner ? (['admin_club', 'director'] as InvitableRole[]).concat(bajos) : bajos;
+}
+
+/**
+ * LA FUNCIÓN EN EL EQUIPO que corresponde a cada rol de club, al invitar con equipo.
+ *
+ * Sin ella el equipo elegido NO SE APLICA: `accept_pending_invitations` solo crea la
+ * fila de `team_staff` si la invitación trae `team_id` Y `team_staff_role`. Hasta el
+ * 09-12-2026 nada escribía `team_staff_role` (su único escritor, `inviteStaffToTeam`,
+ * se retiró en #643), así que el selector de equipo de /invitations no hacía nada al
+ * aceptar: el entrenador entraba en el club sin equipo.
+ *
+ * Los pares son los ÚNICOS que admite la CHECK `invitations_team_staff_role_consistency`:
+ *   entrenador_principal → entrenador_principal
+ *   entrenador_ayudante  → entrenador_ayudante (también admitiría preparador_fisico o
+ *                          delegado; el formulario no pregunta la función, así que va la
+ *                          que se llama igual que el rol)
+ *   coordinador          → coordinador
+ * Los demás roles no tienen par: con ellos el equipo no se puede aplicar al aceptar.
+ *
+ * Es un `Record` sobre `InvitableRole` a propósito: un rol nuevo no compila hasta que
+ * alguien decida su función.
+ */
+const FUNCION_EN_EQUIPO_POR_ROL: Record<InvitableRole, TeamStaffRole | null> = {
+  admin_club: null,
+  director: null,
+  coordinador: 'coordinador',
+  entrenador_principal: 'entrenador_principal',
+  entrenador_ayudante: 'entrenador_ayudante',
+  jugador: null,
+};
+
+/**
+ * `team_staff_role` de la fila de invitación: la función del rol si hay equipo, y
+ * `null` si no lo hay (la CHECK exige `team_id` para tener función).
+ */
+export function teamStaffRoleForInvite(
+  role: InvitableRole,
+  teamId: string | null,
+): TeamStaffRole | null {
+  return teamId ? FUNCION_EN_EQUIPO_POR_ROL[role] : null;
 }
 
 /** Una pendiente de club, tal como hace falta para decidir si se renueva. */
@@ -469,6 +510,9 @@ export async function performStaffInvite(
       .update({
         role,
         team_id: teamId ?? null,
+        // Se escribe SIEMPRE, también a null: si la corrección quita el equipo o
+        // cambia a un rol sin función, la de antes no puede quedarse colgando.
+        team_staff_role: teamStaffRoleForInvite(role, teamId ?? null),
         token: crypto.randomUUID(),
         expires_at: new Date(Date.now() + SIETE_DIAS_MS).toISOString(),
       })
@@ -501,6 +545,7 @@ export async function performStaffInvite(
         role,
         club_id: clubId,
         team_id: teamId ?? null,
+        team_staff_role: teamStaffRoleForInvite(role, teamId ?? null),
         created_by: actorProfileId,
       })
       .select('id, token')
