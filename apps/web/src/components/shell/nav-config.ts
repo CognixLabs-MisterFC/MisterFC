@@ -158,8 +158,11 @@ export const NAV: readonly NavEntry[] = [
       { key: 'ejercicios', href: '/ejercicios', icon: GraduationCap, roles: STAFF },
       // Planificador de sesiones (F12) — solo staff.
       { key: 'sesiones', href: '/sesiones', icon: ClipboardList, roles: STAFF },
-      // Pizarra táctica efímera (F11B) — solo staff. (E-9: 'jugadas'/Playbook salió
-      // de este hub al hub Partidos; la pizarra se queda, es otra cosa.)
+      // Banco de jugadas del club (F13). 09-12-2026, decisión de Jose: VUELVE aquí
+      // desde el hub Partidos (E-9 la había movido allí). En Partidos queda el
+      // Playbook de cada equipo.
+      { key: 'jugadas', href: '/jugadas', icon: Swords, roles: STAFF },
+      // Pizarra táctica efímera (F11B) — solo staff.
       { key: 'pizarra', href: '/pizarra', icon: PenTool, roles: STAFF },
       { key: 'asistencia', href: '/asistencia', icon: Calendar, roles: ALL },
       // F14E-4 — Planificación compartida (SOLO jugador): las sesiones que el
@@ -176,7 +179,8 @@ export const NAV: readonly NavEntry[] = [
   // Antes iba a un stub "próximamente" (/playbook, retirado). Etiqueta/roles intactos.
   { key: 'playbook', href: '/mi-equipo/jugadas', icon: BookOpen, roles: ['jugador'] },
 
-  // HUB Partidos — gestión de partidos (todos) + formaciones (staff) + stats (staff).
+  // HUB Partidos — gestión de partidos (todos) + formaciones, playbook del equipo y
+  // stats (staff).
   // Para el JUGADOR colapsa a 'convocatorias' (etiqueta "Gestión de partidos").
   {
     key: 'partidos',
@@ -185,9 +189,10 @@ export const NAV: readonly NavEntry[] = [
     children: [
       { key: 'convocatorias', href: '/convocatorias', icon: Megaphone, roles: ALL },
       { key: 'formaciones', href: '/formaciones', icon: LayoutGrid, roles: STAFF },
-      // E-9 — Playbook (banco de jugadas del club, F13): movido aquí desde el hub
-      // Entrenamientos. Mismo href/roles/etiqueta; solo cambia de hub padre.
-      { key: 'jugadas', href: '/jugadas', icon: Swords, roles: STAFF },
+      // 09-12-2026 — Playbook DEL EQUIPO, en el hueco que dejó «Jugadas» (que volvió a
+      // Entrenamientos). La entrada no lleva equipo: /partidos/playbook resuelve los del
+      // usuario y con uno solo va directo; con varios, selector (decisión de Jose).
+      { key: 'playbook_equipo', href: '/partidos/playbook', icon: BookOpen, roles: STAFF },
       { key: 'estadisticas_equipo', href: '/estadisticas-equipo', icon: BarChart3, roles: STAFF },
     ],
   },

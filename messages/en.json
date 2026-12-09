@@ -4212,7 +4212,7 @@
       },
       "jugadas": {
         "title": "Plays",
-        "description": "Create and animate the team's tactical plays (playbook)."
+        "description": "Club play bank: create and animate frame-by-frame plays."
       },
       "planificacion": {
         "title": "Training plan",
@@ -4410,9 +4410,9 @@
         "title": "Formations",
         "description": "Custom formation templates for the coaching staff."
       },
-      "jugadas": {
-        "title": "Plays",
-        "description": "Team playbook: create and animate frame-by-frame plays."
+      "playbook_equipo": {
+        "title": "Playbook",
+        "description": "Your team's plays with their signal, ready for the match."
       },
       "estadisticas_equipo": {
         "title": "Team stats",
@@ -4726,7 +4726,9 @@
       "cancel": "Cancel",
       "confirm": "Save",
       "toast_set": "Signal updated."
-    }
+    },
+    "pick_team": "Choose a team to open its playbook.",
+    "no_teams": "You have no teams in the active season."
   },
   "reconsent": {
     "title": "Renew your consents",
