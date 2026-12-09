@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 /**
  * CENSO del Playbook del equipo (vista staff), 09-12-2026, decisiones de Jose:
  *   1. El NOMBRE de cada jugada del equipo abre la jugada (antes era texto muerto).
+ *   2. …y la abre CON el equipo (`?equipo=`), para que Editar enseñe la seña de ESE
+ *      equipo junto al tipo (la seña es de `team_plays`, no de la jugada).
  *   3. Filtro «Todas / Córner / Falta / Saque de banda / Saque de centro»: las
  *      opciones salen de `STRATEGY_TYPES` (un filtro con menos tipos esconde
  *      jugadas) y la página filtra con `filterByStrategyType` (testada aparte).
@@ -33,6 +35,8 @@ const codigo = (rel: string) =>
 const MANAGER = codigo('_components/team-playbook-manager.tsx');
 const FILTRO = codigo('_components/strategy-filter.tsx');
 const PAGINA = codigo('page.tsx');
+const EDITAR = codigo('../../../jugadas/[id]/editar/page.tsx');
+const EDITOR = codigo('../../../jugadas/_components/play-editor.tsx');
 
 /** El bloque de la lista de jugadas DEL EQUIPO: de `selected.map(` a `addable`. */
 const LISTA_EQUIPO = (() => {
@@ -50,6 +54,13 @@ describe('Playbook del equipo', () => {
     expect(LISTA_EQUIPO).toMatch(
       /<Link\s+href=\{`\/jugadas\/\$\{p\.play_id\}\/editar[^`]*`\}[\s\S]*?\{p\.name \?\? tJ\('untitled'\)\}\s*<\/Link>/,
     );
+  });
+
+  it('2 · el enlace lleva el equipo, y Editar pinta la seña de ese equipo', () => {
+    expect(LISTA_EQUIPO).toContain('/editar?equipo=${teamId}');
+    expect(EDITAR).toMatch(/loadTeamPlaySignal\(ctx\.activeClub\.club\.id, equipo, play\.id\)/);
+    expect(EDITAR).toContain('<TeamSignalField');
+    expect(EDITOR).toMatch(/\{teamSignal\}\s*<\/section>/);
   });
 
   it('3 · el filtro ofrece «Todas» y TODOS los tipos del catálogo', () => {

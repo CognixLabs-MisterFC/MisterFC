@@ -4726,14 +4726,16 @@
       "none": "Sin seña",
       "cancel": "Cancelar",
       "confirm": "Guardar",
-      "toast_set": "Seña actualizada."
+      "toast_set": "Seña actualizada.",
+      "field_label": "Seña de {team}"
     },
     "pick_team": "Elige un equipo para abrir su playbook.",
     "no_teams": "No tienes equipos en la temporada activa.",
     "filter": {
       "label": "Filtrar por tipo",
       "all": "Todas"
-    }
+    },
+    "back_to_playbook": "Volver al playbook"
   },
   "reconsent": {
     "title": "Renueva tus consentimientos",

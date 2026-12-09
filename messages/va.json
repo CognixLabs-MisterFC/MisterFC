@@ -4726,14 +4726,16 @@
       "none": "Sense senya",
       "cancel": "Cancel·la",
       "confirm": "Guarda",
-      "toast_set": "Senya actualitzada."
+      "toast_set": "Senya actualitzada.",
+      "field_label": "Senya de {team}"
     },
     "pick_team": "Tria un equip per a obrir el seu playbook.",
     "no_teams": "No tens equips en la temporada activa.",
     "filter": {
       "label": "Filtra per tipus",
       "all": "Totes"
-    }
+    },
+    "back_to_playbook": "Torna al playbook"
   },
   "reconsent": {
     "title": "Renova els teus consentiments",

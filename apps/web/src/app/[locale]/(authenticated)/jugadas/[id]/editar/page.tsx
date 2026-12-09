@@ -5,9 +5,15 @@ import { type Role, STAFF_ROLES, ADMIN_ROLES } from '@misterfc/core';
 import { loadShellContext } from '@/lib/auth-shell';
 import { Link } from '@/i18n/navigation';
 import { PlayEditor } from '../../_components/play-editor';
-import { loadPlayForEdit, userCanCreatePlays } from '../../queries';
+import { loadPlayForEdit, loadTeamPlaySignal, userCanCreatePlays } from '../../queries';
+import { TeamSignalField } from '../../../equipos/[teamId]/jugadas/_components/team-signal-field';
 
-type Props = { params: Promise<{ locale: string; id: string }> };
+type Props = {
+  params: Promise<{ locale: string; id: string }>;
+  searchParams: Promise<{ equipo?: string }>;
+};
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Aprobar/archivar = admin∪coordinador (= user_can_approve_plays, D1). */
 const APPROVER_ROLES: ReadonlyArray<Role> = ADMIN_ROLES;
@@ -18,9 +24,14 @@ const APPROVER_ROLES: ReadonlyArray<Role> = ADMIN_ROLES;
  * (si no se ve → notFound). Editar contenido lo gatea la RLS (autor de no-publicada
  * ∪ aprobador); las transiciones (proponer/aprobar/rechazar/archivar) van por las
  * acciones de ciclo. El editor de frames/animación no cambia.
+ *
+ * 09-12-2026 (decisión de Jose) — Si se entra desde el Playbook de un equipo
+ * (`?equipo=<teamId>`), junto al tipo aparece la SEÑA de ESE equipo, editable por su
+ * staff, y «volver» lleva a ese Playbook. La seña sigue siendo por equipo.
  */
-export default async function EditarJugadaPage({ params }: Props) {
+export default async function EditarJugadaPage({ params, searchParams }: Props) {
   const { locale, id } = await params;
+  const { equipo } = await searchParams;
   setRequestLocale(locale);
 
   const ctx = await loadShellContext();
@@ -48,14 +59,20 @@ export default async function EditarJugadaPage({ params }: Props) {
     play.status === 'published' &&
     (await userCanCreatePlays(ctx.activeClub.club.id));
 
+  const senal =
+    equipo && UUID_RE.test(equipo)
+      ? await loadTeamPlaySignal(ctx.activeClub.club.id, equipo, play.id)
+      : null;
+  const tPlaybook = await getTranslations('playbook_equipo');
+
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
       <Link
-        href="/jugadas"
+        href={senal ? `/equipos/${senal.teamId}/jugadas` : '/jugadas'}
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" aria-hidden />
-        {t('back')}
+        {senal ? tPlaybook('back_to_playbook') : t('back')}
       </Link>
       <h1 className="text-3xl font-bold tracking-tight">{t('edit_title')}</h1>
       <PlayEditor
@@ -65,6 +82,18 @@ export default async function EditarJugadaPage({ params }: Props) {
         canPropose={canPropose}
         isOwner={isOwner}
         isApprover={isApprover}
+        teamSignal={
+          senal ? (
+            <TeamSignalField
+              teamId={senal.teamId}
+              teamName={senal.teamName}
+              playId={play.id}
+              playName={play.name ?? t('untitled')}
+              signalId={senal.signalId}
+              canManage={senal.canManage}
+            />
+          ) : undefined
+        }
       />
     </div>
   );
