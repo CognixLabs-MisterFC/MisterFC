@@ -22,7 +22,14 @@
  * frames es válido y es justo lo que la animación necesita.
  */
 
-import { useCallback, useRef, useState, useSyncExternalStore, useTransition } from 'react';
+import {
+  useCallback,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  type ReactNode,
+} from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import {
@@ -164,6 +171,7 @@ export function PlayEditor({
   canPropose = false,
   isOwner = false,
   isApprover = false,
+  teamSignal,
 }: {
   play: PlayForEdit;
   canDelete?: boolean;
@@ -175,6 +183,9 @@ export function PlayEditor({
   canPropose?: boolean;
   isOwner?: boolean;
   isApprover?: boolean;
+  /** La seña del EQUIPO desde el que se entró (`?equipo=`), junto al tipo. Sin
+   *  equipo no hay seña: es de `team_plays`, no de la jugada. */
+  teamSignal?: ReactNode;
 }) {
   const t = useTranslations('jugadas');
   const locale = useLocale();
@@ -198,7 +209,8 @@ export function PlayEditor({
   const [description, setDescription] = useState(initial.description ?? '');
   // Jugada de estrategia: el TIPO es de la jugada (obligatorio al guardar). '' = sin
   // elegir (jugadas previas vienen NULL → fuerzan a completarlo al editar). La SEÑA
-  // NO va aquí: es por equipo y se elige en el playbook del equipo (team_plays).
+  // no es estado de este formulario: es por equipo (team_plays) y llega ya montada
+  // en `teamSignal` cuando se entra desde el Playbook de un equipo.
   const [strategyType, setStrategyType] = useState<StrategyType | ''>(
     initial.strategy_type ?? '',
   );
@@ -487,9 +499,8 @@ export function PlayEditor({
         </div>
       </section>
 
-      {/* ── Estrategia: tipo (obligatorio) ─────────────────────────────────── */}
-      {/* La seña NO va aquí: es por equipo y se elige en el playbook del equipo. */}
-      <section className="flex flex-col gap-4">
+      {/* ── Estrategia: tipo (obligatorio) + seña del equipo, si se entró desde uno ── */}
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <div className="flex flex-col gap-1.5 sm:max-w-xs">
           <Label htmlFor="play-strategy">
             {t('fields.strategy_type')} <span className="text-destructive">*</span>
@@ -511,6 +522,7 @@ export function PlayEditor({
             </SelectContent>
           </Select>
         </div>
+        {teamSignal}
       </section>
 
       {/* ── Timeline de frames ─────────────────────────────────────────────── */}

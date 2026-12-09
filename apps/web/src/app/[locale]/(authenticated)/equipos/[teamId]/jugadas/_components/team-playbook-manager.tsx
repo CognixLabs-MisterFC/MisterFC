@@ -9,7 +9,7 @@
  * no es staff de ESTE equipo), se muestra en solo lectura. El editor/animación no
  * cambian: el NOMBRE de cada jugada del equipo enlaza a /jugadas/[id]/editar, que
  * hace de visor en solo lectura para quien no puede editarla (09-12-2026; antes era
- * texto muerto). La lista se puede filtrar por tipo de estrategia (`filter`).
+ * texto muerto). El enlace lleva `?equipo=`: Editar enseña la seña de ESTE equipo. La lista se puede filtrar por tipo de estrategia (`filter`).
  */
 
 import { useState, useTransition, type ReactNode } from 'react';
@@ -141,7 +141,7 @@ export function TeamPlaybookManager({
                   <li key={p.play_id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                     <div className="min-w-0 flex-1">
                       <Link
-                        href={`/jugadas/${p.play_id}/editar`}
+                        href={`/jugadas/${p.play_id}/editar?equipo=${teamId}`}
                         className="block truncate font-medium underline-offset-4 hover:underline"
                       >
                         {p.name ?? tJ('untitled')}

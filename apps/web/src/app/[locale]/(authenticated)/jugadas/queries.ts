@@ -339,3 +339,52 @@ export async function loadTeamPlay(
   const supabase = createSupabaseServerClient(adapter);
   return getTeamPlayFromClient(supabase, clubId, id);
 }
+
+// ── Seña del equipo en «Editar jugada» (09-12-2026, decisión de Jose) ─────────
+export type TeamPlaySignal = {
+  teamId: string;
+  teamName: string;
+  signalId: PlaySignalId | null;
+  /** ¿Es staff de ESTE equipo? (= quien puede cambiarla por la RLS de team_plays). */
+  canManage: boolean;
+};
+
+/**
+ * La seña que el equipo `teamId` usa para la jugada `playId`, cuando se entra en
+ * «Editar jugada» desde el Playbook de ese equipo (`?equipo=`). Devuelve `null` —y
+ * el editor no pinta seña— si el equipo no es del club activo o si la jugada no está
+ * en su playbook: un `?equipo=` cualquiera no inventa una seña.
+ */
+export async function loadTeamPlaySignal(
+  clubId: string,
+  teamId: string,
+  playId: string,
+): Promise<TeamPlaySignal | null> {
+  const adapter = await createCookieAdapter();
+  const supabase = createSupabaseServerClient(adapter);
+
+  const { data: team } = await supabase
+    .from('teams')
+    .select('id, name, categories!inner(club_id)')
+    .eq('id', teamId)
+    .maybeSingle();
+  if (!team) return null;
+  if ((team.categories as unknown as { club_id: string }).club_id !== clubId) return null;
+
+  const { data: tp } = await supabase
+    .from('team_plays')
+    .select('signal_id')
+    .eq('team_id', teamId)
+    .eq('play_id', playId)
+    .maybeSingle();
+  if (!tp) return null;
+
+  const { data: isStaff } = await supabase.rpc('user_is_staff_of_team', { p_team_id: teamId });
+
+  return {
+    teamId,
+    teamName: team.name,
+    signalId: (tp.signal_id as PlaySignalId | null) ?? null,
+    canManage: isStaff === true,
+  };
+}

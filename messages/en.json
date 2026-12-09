@@ -4726,14 +4726,16 @@
       "none": "No signal",
       "cancel": "Cancel",
       "confirm": "Save",
-      "toast_set": "Signal updated."
+      "toast_set": "Signal updated.",
+      "field_label": "{team} signal"
     },
     "pick_team": "Choose a team to open its playbook.",
     "no_teams": "You have no teams in the active season.",
     "filter": {
       "label": "Filter by type",
       "all": "All"
-    }
+    },
+    "back_to_playbook": "Back to playbook"
   },
   "reconsent": {
     "title": "Renew your consents",
