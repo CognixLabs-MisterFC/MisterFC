@@ -273,4 +273,14 @@ describe('getTeamMinutesGridFromClient', () => {
     expect(filtrosPorJugador(calls, 'match_player_stats')).toEqual([['hijo']]);
     expect(filtrosPorJugador(calls, 'callup_decisions')).toEqual([['hijo']]);
   });
+
+  it('un rango imposible no lee nada', async () => {
+    const { client, calls } = makeClient(tables);
+    const out = await getTeamMinutesGridFromClient(client, {
+      ...director,
+      range: { from: '2026-11-30', to: '2026-11-01' },
+    });
+    expect(out).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
 });
