@@ -66,12 +66,17 @@ describe('Cuerpo técnico · email de entrada (dirección)', () => {
   it('2 · el LISTADO tiene columna de email y solo con la lectura en ok', () => {
     expect(LISTADO).toContain("result.loginEmails === 'ok'");
     expect(LISTADO).toContain("t('table.login_email')");
-    expect(LISTADO).toContain('{c.login_email}');
+    // La CELDA de la columna (no la línea de móvil bajo el nombre, ni el `mailto:`):
+    // un enlace cuyo TEXTO es el email.
+    expect(LISTADO).toMatch(
+      /<TableCell className="hidden md:table-cell">\s*\{c\.login_email \? \(\s*<a[^>]*>\s*\{c\.login_email\}\s*<\/a>/
+    );
   });
 
   it('3 · la FICHA pinta el email de entrada solo con la lectura en ok', () => {
     expect(FICHA).toContain("loginEmails === 'ok' && coach.login_email != null");
-    expect(FICHA).toContain('{coach.login_email}');
+    // El TEXTO del enlace, no el `mailto:${coach.login_email}` del href.
+    expect(FICHA).toMatch(/>\s*\{coach\.login_email\}\s*<\/a>/);
     expect(FICHA).toContain("t('contact.login_email')");
   });
 
