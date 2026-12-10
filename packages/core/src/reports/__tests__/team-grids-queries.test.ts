@@ -343,6 +343,13 @@ describe('listReportTeamsFromClient', () => {
     expect(filtrosPorJugador(calls, 'team_members')).toEqual([['hijo']]);
   });
 
+  it('un entrenador sin equipos: ninguno, y no se leen equipos', async () => {
+    const { client, calls } = makeClient({ ...tables, team_staff: [] });
+    const out = await listReportTeamsFromClient(client, quien('entrenador_principal', 'u-ent'));
+    expect(out).toEqual([]);
+    expect(calls.some((c) => c.table === 'teams')).toBe(false);
+  });
+
   it('una cuenta sin jugadores en el club: ninguno, y no se leen equipos', async () => {
     const { client, calls } = makeClient({ ...tables, player_accounts: [] });
     expect(await listReportTeamsFromClient(client, quien('jugador', 'u-fam'))).toEqual([]);

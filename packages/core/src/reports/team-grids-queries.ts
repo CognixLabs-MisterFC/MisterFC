@@ -309,7 +309,6 @@ export async function listReportTeamsFromClient(
   let teamIds: string[] | null = null;
   if (scope.kind === 'restricted') teamIds = scope.teamIds;
   if (scope.kind === 'player') {
-    if (scope.playerIds.length === 0) return [];
     const { data } = await supabase
       .from('team_members')
       .select('team_id')
