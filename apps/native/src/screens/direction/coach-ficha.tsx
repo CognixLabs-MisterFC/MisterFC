@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import {
   getClubStaffFromClient,
@@ -24,6 +24,7 @@ import { AddRoleModal } from '@/screens/direction/add-role-modal';
 import { AddPlayerLinkModal } from '@/screens/direction/add-player-link-modal';
 import { EditIdentityModal } from '@/screens/direction/edit-identity-modal';
 import { reportDataError } from '@/lib/report-error';
+import { useStaffLoginEmails } from '@/screens/direction/use-staff-login-emails';
 
 /**
  * O2-11a-2 — FICHA de un miembro del cuerpo técnico (DIRECCIÓN). Reutiliza la
@@ -77,6 +78,10 @@ export function DireccionCoachFichaScreen() {
         : Promise.resolve(null),
   );
 
+  // 10-12-2026 — EMAIL DE ENTRADA (con el que la persona entra en la app), solo para
+  // la dirección. No es el contacto de W-4 ni pasa por la caché: ver el hook.
+  const loginEmails = useStaffLoginEmails(clubId, activeClub?.role);
+
   if (loading) return <LoadingScreen />;
   const coach = (data ?? []).find((c) => c.membershipId === membershipId) ?? null;
   if (!coach) return <EmptyState message={t('dir_cuerpo.not_found')} />;
@@ -88,6 +93,8 @@ export function DireccionCoachFichaScreen() {
   // Se calcula AQUÍ y no arriba porque necesita el perfil del coach, que sale de la
   // lista ya cargada.
   const puedeEditar = canEditStaffIdentityOf(activeClub?.role, user?.id, coach.profileId);
+  const emailDeEntrada =
+    loginEmails?.kind === 'ok' ? (loginEmails.byMembership.get(coach.membershipId) ?? null) : null;
 
   return (
     <View className="flex-1 bg-white">
@@ -144,6 +151,25 @@ export function DireccionCoachFichaScreen() {
             <Text className="mt-0.5 text-sm text-[#0F1B2E]">
               {contacto?.contactEmail || t('cuerpo_tecnico.contact.empty')}
             </Text>
+          </View>
+        ) : null}
+
+        {loginEmails?.kind === 'error' ? (
+          <Text accessibilityRole="alert" className="text-xs text-red-600">
+            {t('cuerpo_tecnico.login_email.error')}
+          </Text>
+        ) : null}
+        {emailDeEntrada ? (
+          <View className="rounded-2xl border border-zinc-200 p-4">
+            <Text className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">
+              {t('cuerpo_tecnico.contact.login_email')}
+            </Text>
+            <Pressable
+              onPress={() => void Linking.openURL(`mailto:${emailDeEntrada}`)}
+              className="active:opacity-70"
+            >
+              <Text className="text-sm text-[#0F1B2E] underline">{emailDeEntrada}</Text>
+            </Pressable>
           </View>
         ) : null}
 
