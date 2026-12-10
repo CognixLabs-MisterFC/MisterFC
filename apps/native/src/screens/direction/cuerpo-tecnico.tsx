@@ -16,6 +16,7 @@ import { KeyboardScrollView } from '@/ui/keyboard';
 import { useTranslations } from '@/locale/provider';
 import { BRAND } from '@/theme';
 import { AddRoleModal } from '@/screens/direction/add-role-modal';
+import { useStaffLoginEmails } from '@/screens/direction/use-staff-login-emails';
 
 /**
  * O2-11a-2 — CUERPO TÉCNICO de DIRECCIÓN (lista CLUB-WIDE, SOLO LECTURA). Enumera
@@ -38,6 +39,11 @@ import { AddRoleModal } from '@/screens/direction/add-role-modal';
  * texto → "jose" encuentra "José". El `ilike` de la web tiene el mismo problema y
  * queda señalado en `foldForSearch` (no se toca la web ahora). Los equipos del filtro
  * (temporada activa) se derivan de las asignaciones abiertas, sin consulta extra.
+ *
+ * 10-12-2026 — cada fila muestra el EMAIL DE ENTRADA de la persona (decisión de
+ * Jose; como la columna «Email» de la web). Solo lo pide la dirección y llega por
+ * `useStaffLoginEmails`, fuera de la caché (ver el hook). Si la lectura falla se
+ * dice encima de la lista, no se deja la fila sin email como si no lo tuviera.
  */
 function matchesSearch(c: ClubStaffRow, foldedTerm: string): boolean {
   return foldedTerm.length === 0 || foldForSearch(c.fullName).includes(foldedTerm);
@@ -76,6 +82,7 @@ export function DireccionCuerpoTecnicoScreen() {
     clubScopedCacheKey('dir-cuerpo', clubId ?? 'none'),
     (sb) => (clubId ? getClubStaffFromClient(sb, clubId) : Promise.resolve([])),
   );
+  const loginEmails = useStaffLoginEmails(clubId, activeClub?.role);
 
   // Referencia estable (no un `data ?? []` nuevo cada render) para que no cambie las
   // dependencias de los useMemo de abajo (react-hooks/exhaustive-deps).
@@ -112,6 +119,12 @@ export function DireccionCuerpoTecnicoScreen() {
           selectedTeamId={teamId}
           onSelectTeam={setTeamId}
         />
+
+        {loginEmails?.kind === 'error' ? (
+          <Text accessibilityRole="alert" className="text-xs text-red-600">
+            {t('cuerpo_tecnico.login_email.error')}
+          </Text>
+        ) : null}
 
         {filtered.length === 0 ? (
           <EmptyState
@@ -151,6 +164,11 @@ export function DireccionCuerpoTecnicoScreen() {
               <Text className="mt-0.5 text-xs text-zinc-400" numberOfLines={1}>
                 {c.assignments.map((a) => a.teamName).join(' · ') || t('dir_cuerpo.no_team')}
               </Text>
+              {loginEmails?.kind === 'ok' ? (
+                <Text className="mt-0.5 text-xs text-zinc-500" numberOfLines={1}>
+                  {loginEmails.byMembership.get(c.membershipId) ?? '—'}
+                </Text>
+              ) : null}
             </ListCard>
           ))
         )}
