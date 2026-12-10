@@ -146,8 +146,17 @@ describe('childTeamReports', () => {
 
 describe('gridPdfPath', () => {
   it('la ruta del PDF de la web, con el rango de la pantalla', () => {
-    expect(gridPdfPath('va', 't-1', 'minutos', { from: '2026-11-01', to: '2026-11-30' })).toBe(
-      '/va/equipos/t-1/informes/minutos/pdf?desde=2026-11-01&hasta=2026-11-30',
+    expect(
+      gridPdfPath('va', 't-1', 'minutos', {
+        mode: 'month',
+        range: { from: '2026-11-01', to: '2026-11-30' },
+      }),
+    ).toBe('/va/equipos/t-1/informes/minutos/pdf?desde=2026-11-01&hasta=2026-11-30');
+  });
+
+  it('la temporada: `rango=temporada` (la web la calcula con la del equipo, por meses)', () => {
+    expect(gridPdfPath('es', 't-1', 'asistencia', { mode: 'season', today: '2026-12-10' })).toBe(
+      '/es/equipos/t-1/informes/asistencia/pdf?rango=temporada',
     );
   });
 });
@@ -165,7 +174,7 @@ describe('loadChildTeamReports', () => {
       clubId: 'club-1',
       userId: 'u-1',
       playerId: 'hijo',
-      range,
+      period: { mode: 'month', range },
     });
 
     const scope = { clubId: 'club-1', role: 'jugador', userId: 'u-1' };
@@ -183,5 +192,39 @@ describe('loadChildTeamReports', () => {
     expect(out.map((r) => [r.team.id, r.attendance?.total, r.minutes?.total])).toEqual([
       ['t-1', '1/2', '40'],
     ]);
+  });
+
+  it('temporada: el rango de CADA equipo con su temporada, y el detalle por mes', async () => {
+    const actual = { id: 't-1', name: 'Alevín A', season: '2026-27' };
+    const pasado = { id: 't-0', name: 'Benjamín A', season: '2025-26' };
+    core.listReportTeamsFromClient.mockResolvedValue([actual, pasado]);
+    core.getTeamAttendanceGridFromClient.mockImplementation(async (_sb, p) => ({
+      team: p.teamId === 't-1' ? actual : pasado,
+      grid: attendance,
+    }));
+    core.getTeamMinutesGridFromClient.mockResolvedValue(null);
+    core.getTeamAttendanceGridFromClient.mockClear();
+    const sb = {} as SupabaseClient<Database>;
+
+    const out = await loadChildTeamReports(sb, {
+      clubId: 'club-1',
+      userId: 'u-1',
+      playerId: 'hijo',
+      period: { mode: 'season', today: '2026-12-10' },
+    });
+
+    const ranges = core.getTeamAttendanceGridFromClient.mock.calls.map(([, p]) => [
+      p.teamId,
+      p.range,
+    ]);
+    expect(ranges).toEqual([
+      ['t-1', { from: '2026-08-01', to: '2026-12-10' }],
+      ['t-0', { from: '2025-08-01', to: '2026-07-31' }],
+    ]);
+    expect(out[0]?.attendance).toEqual({
+      entries: [],
+      total: '1/2',
+      months: [{ month: '2026-11', mark: '1/2' }],
+    });
   });
 });

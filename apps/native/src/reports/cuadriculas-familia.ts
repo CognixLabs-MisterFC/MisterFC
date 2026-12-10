@@ -1,10 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  attendanceByMonth,
   attendanceTotalText,
   getTeamAttendanceGridFromClient,
   getTeamMinutesGridFromClient,
   listReportTeamsFromClient,
+  minutesByMonth,
   minutesCellText,
+  monthAttendanceText,
+  reportViewQuery,
+  seasonReportRange,
   type Database,
   type AttendanceCell,
   type AttendanceGrid,
@@ -47,6 +52,18 @@ export function monthRange(month: string, today: string): ReportRange {
   return { from: `${month}-01`, to: last < today ? last : today };
 }
 
+/**
+ * Lo que se mira (decisión de Jose, 10-12-2026): un MES, o la TEMPORADA entera. En el
+ * móvil no hay fechas concretas. La temporada es la de cada EQUIPO (1 de agosto a 31
+ * de julio, sin pasar de hoy), así que su rango se calcula al cargar cada equipo.
+ */
+export type GridPeriod = { mode: 'month'; range: ReportRange } | { mode: 'season'; today: string };
+
+/** El rango del periodo para un equipo de la temporada `season`. */
+export function periodRange(period: GridPeriod, season: string): ReportRange {
+  return period.mode === 'month' ? period.range : seasonReportRange(season, period.today);
+}
+
 /** Una línea de la lista: el evento y lo que pone su celda. */
 export type ChildDayEntry = {
   column: GridColumn;
@@ -54,7 +71,14 @@ export type ChildDayEntry = {
   mark: string;
 };
 
-export type ChildGridList = { entries: ChildDayEntry[]; total: string };
+/** Una línea de la temporada: el mes 'YYYY-MM' y lo que pone (core, como la web). */
+export type MonthEntry = { month: string; mark: string };
+
+/**
+ * `months`, solo en la temporada: el detalle va agrupado por mes, porque ~80 entrenos
+ * serían ~80 líneas (decisión de Jose, 10-12-2026). Entonces `entries` va vacío.
+ */
+export type ChildGridList = { entries: ChildDayEntry[]; total: string; months?: MonthEntry[] };
 
 const ATTENDANCE_MARK: Record<Exclude<AttendanceCell, 'not_in_team'>, string> = {
   attended: '✓',
@@ -92,16 +116,55 @@ export function minutesRowList(columns: readonly GridColumn[], row: MinutesGridR
   return { entries, total: String(row.totalMinutes) };
 }
 
+/**
+ * Cada fila de asistencia, agrupada por meses (en el orden de `grid.rows`). Un mes
+ * sin nada que decir (sin lista o fuera del equipo, celda vacía en la web) no sale.
+ */
+export function attendanceMonthLists(grid: AttendanceGrid): ChildGridList[] {
+  const byMonth = attendanceByMonth(grid);
+  return byMonth.rows.map(({ row, cells }) => ({
+    entries: [],
+    total: attendanceTotalText(row),
+    months: byMonth.months
+      .map((month, i) => ({ month, mark: cells[i] ? monthAttendanceText(cells[i]) : '' }))
+      .filter((m) => m.mark !== ''),
+  }));
+}
+
+/** Lo mismo con minutos: la suma; «0» convocado sin jugar; «—» no convocado. */
+export function minutesMonthLists(grid: MinutesGrid): ChildGridList[] {
+  const byMonth = minutesByMonth(grid);
+  return byMonth.rows.map(({ row, cells }) => ({
+    entries: [],
+    total: String(row.totalMinutes),
+    months: byMonth.months
+      .map((month, i) => ({ month, mark: cells[i] ? minutesCellText(cells[i]) : '' }))
+      .filter((m) => m.mark !== ''),
+  }));
+}
+
 /** La fila del jugador en la cuadrícula de asistencia. null = no tiene fila ahí. */
-export function childAttendanceList(grid: AttendanceGrid, playerId: string): ChildGridList | null {
-  const row = grid.rows.find((r) => r.player.playerId === playerId);
-  return row ? attendanceRowList(grid.columns, row) : null;
+export function childAttendanceList(
+  grid: AttendanceGrid,
+  playerId: string,
+  byMonth = false,
+): ChildGridList | null {
+  const i = grid.rows.findIndex((r) => r.player.playerId === playerId);
+  const row = grid.rows[i];
+  if (!row) return null;
+  return byMonth ? (attendanceMonthLists(grid)[i] ?? null) : attendanceRowList(grid.columns, row);
 }
 
 /** La fila del jugador en la cuadrícula de minutos. null = no tiene fila ahí. */
-export function childMinutesList(grid: MinutesGrid, playerId: string): ChildGridList | null {
-  const row = grid.rows.find((r) => r.player.playerId === playerId);
-  return row ? minutesRowList(grid.columns, row) : null;
+export function childMinutesList(
+  grid: MinutesGrid,
+  playerId: string,
+  byMonth = false,
+): ChildGridList | null {
+  const i = grid.rows.findIndex((r) => r.player.playerId === playerId);
+  const row = grid.rows[i];
+  if (!row) return null;
+  return byMonth ? (minutesMonthLists(grid)[i] ?? null) : minutesRowList(grid.columns, row);
 }
 
 export type ChildTeamReport = {
@@ -122,11 +185,12 @@ export function childTeamReports(
     minutes: MinutesGrid | null;
   }[],
   playerId: string,
+  byMonth = false,
 ): ChildTeamReport[] {
   const out: ChildTeamReport[] = [];
   for (const t of teams) {
-    const attendance = t.attendance ? childAttendanceList(t.attendance, playerId) : null;
-    const minutes = t.minutes ? childMinutesList(t.minutes, playerId) : null;
+    const attendance = t.attendance ? childAttendanceList(t.attendance, playerId, byMonth) : null;
+    const minutes = t.minutes ? childMinutesList(t.minutes, playerId, byMonth) : null;
     if (!attendance && !minutes) continue;
     out.push({ team: t.team, attendance, minutes });
   }
@@ -135,7 +199,7 @@ export function childTeamReports(
 
 /**
  * Carga lo de la pantalla: los equipos que core deja ver, sus dos cuadrículas en el
- * rango y, de ellas, el hijo activo.
+ * periodo (en la temporada, la de CADA equipo) y, de ellas, el hijo activo.
  *
  * El rol va FIJO a `jugador`, sea cual sea el de club: esta es la zona de familia, y
  * un director que además es tutor mira aquí a su hijo, no el club entero. Con ese rol
@@ -143,13 +207,13 @@ export function childTeamReports(
  */
 export async function loadChildTeamReports(
   sb: SupabaseClient<Database>,
-  params: { clubId: string; userId: string; playerId: string; range: ReportRange },
+  params: { clubId: string; userId: string; playerId: string; period: GridPeriod },
 ): Promise<ChildTeamReport[]> {
   const scope = { clubId: params.clubId, role: 'jugador' as const, userId: params.userId };
   const teams = await listReportTeamsFromClient(sb, scope);
   const grids = await Promise.all(
     teams.map(async (team) => {
-      const p = { ...scope, teamId: team.id, range: params.range };
+      const p = { ...scope, teamId: team.id, range: periodRange(params.period, team.season) };
       const [attendance, minutes] = await Promise.all([
         getTeamAttendanceGridFromClient(sb, p),
         getTeamMinutesGridFromClient(sb, p),
@@ -157,16 +221,24 @@ export async function loadChildTeamReports(
       return { team, attendance: attendance?.grid ?? null, minutes: minutes?.grid ?? null };
     }),
   );
-  return childTeamReports(grids, params.playerId);
+  return childTeamReports(grids, params.playerId, params.period.mode === 'season');
 }
 
-/** Ruta del PDF en la web, con el mismo rango que la pantalla. */
+/**
+ * Ruta del PDF en la web, con el mismo periodo que la pantalla. El mes va como
+ * `desde`/`hasta` (la web lo lee como fechas, por días); la temporada, como
+ * `rango=temporada`: la web la calcula con la temporada del equipo y la saca por
+ * meses, como la pantalla.
+ */
 export function gridPdfPath(
   locale: string,
   teamId: string,
   kind: 'asistencia' | 'minutos',
-  range: ReportRange,
+  period: GridPeriod,
 ): string {
-  const qs = new URLSearchParams({ desde: range.from, hasta: range.to }).toString();
+  const qs =
+    period.mode === 'season'
+      ? reportViewQuery({ mode: 'season' })
+      : new URLSearchParams({ desde: period.range.from, hasta: period.range.to }).toString();
   return `/${locale}/equipos/${teamId}/informes/${kind}/pdf?${qs}`;
 }

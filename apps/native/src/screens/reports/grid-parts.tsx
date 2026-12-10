@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import * as Sharing from 'expo-sharing';
-import { resolveReportRange, type ReportRange } from '@misterfc/core';
+import { resolveReportRange } from '@misterfc/core';
 import { useIsOnline } from '@/data/connectivity';
 import { downloadServerFile } from '@/lib/server-api';
 import { formatShortDate } from '@/lib/format-date';
@@ -12,25 +12,75 @@ import {
   monthRange,
   shiftMonth,
   type ChildGridList,
+  type GridPeriod,
 } from '@/reports/cuadriculas-familia';
 import type { GridKind } from '@/reports/cuadriculas-equipo';
 import { BRAND } from '@/theme';
 
 /**
  * Piezas de las pantallas de asistencia y minutos de la app, compartidas por la
- * familia (su hijo) y por entrenador y dirección (su equipo): el mes, el detalle por
- * fecha y los PDF.
+ * familia (su hijo) y por entrenador y dirección (su equipo): el periodo (temporada o
+ * mes), el detalle por fecha o por mes y los PDF.
  */
 
 /**
- * El mes que se mira: arranca en el mes en curso (el defecto de la web) y su rango no
- * pasa de hoy. «Hoy» se fija al montar: en el render, `Date.now()` no es puro.
+ * Lo que se mira: la TEMPORADA o un MES (decisión de Jose, 10-12-2026; en el móvil no
+ * hay fechas concretas). Arranca en el mes en curso (el defecto de la web) y su rango
+ * no pasa de hoy. «Hoy» se fija al montar: en el render, `Date.now()` no es puro.
+ * `pickMonth` abre un mes desde la temporada, como pulsar su cabecera en la web.
  */
-export function useReportMonth() {
+export function useReportPeriod() {
   const [today] = useState(() => resolveReportRange({}, Date.now()).to);
   const thisMonth = monthOf(today);
+  const [mode, setMode] = useState<GridPeriod['mode']>('month');
   const [month, setMonth] = useState(thisMonth);
-  return { month, setMonth, thisMonth, range: monthRange(month, today) };
+  const period: GridPeriod =
+    mode === 'season' ? { mode, today } : { mode, range: monthRange(month, today) };
+  /** Clave de caché del periodo: la temporada o el mes. */
+  const periodKey = mode === 'season' ? 'temporada' : month;
+  function pickMonth(m: string) {
+    setMonth(m);
+    setMode('month');
+  }
+  return { mode, setMode, month, setMonth, thisMonth, period, periodKey, pickMonth };
+}
+
+/** Temporada | Mes. */
+export function PeriodPicker({
+  mode,
+  onChange,
+  accent,
+}: {
+  mode: GridPeriod['mode'];
+  onChange: (mode: GridPeriod['mode']) => void;
+  accent: string;
+}) {
+  const t = useTranslations('');
+  const options = [
+    { key: 'season', label: t('team_grids.range_season') },
+    { key: 'month', label: t('team_grids.range_month') },
+  ] as const;
+  return (
+    <View className="flex-row rounded-full border border-zinc-200 p-0.5">
+      {options.map((o) => {
+        const active = mode === o.key;
+        return (
+          <Pressable
+            key={o.key}
+            onPress={() => onChange(o.key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            className="flex-1 items-center rounded-full py-2 active:opacity-60"
+            style={active ? { backgroundColor: accent } : undefined}
+          >
+            <Text className={`text-sm font-medium ${active ? 'text-white' : 'text-[#0F1B2E]'}`}>
+              {o.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 /** Hacia atrás sin límite; hacia delante, hasta el mes en curso. */
@@ -114,18 +164,75 @@ export function DayRows({ list, empty }: { list: ChildGridList; empty: string })
   );
 }
 
+/**
+ * El detalle de la temporada, agrupado por mes: el mes y lo que pone. Tocar un mes lo
+ * abre por días.
+ */
+export function MonthRows({
+  list,
+  empty,
+  onPick,
+}: {
+  list: ChildGridList;
+  empty: string;
+  onPick: (month: string) => void;
+}) {
+  const t = useTranslations('');
+  const months = list.months ?? [];
+  if (months.length === 0) return <Text className="text-sm text-zinc-500">{empty}</Text>;
+  return (
+    <>
+      {months.map((m) => (
+        <Pressable
+          key={m.month}
+          onPress={() => onPick(m.month)}
+          accessibilityRole="button"
+          className="flex-row items-center justify-between border-b border-zinc-100 py-2 active:opacity-60"
+        >
+          <Text className="flex-1 text-sm capitalize text-[#0F1B2E]">
+            {`${t(`calendario.date.month.${Number(m.month.slice(5, 7)) - 1}`)} ${m.month.slice(0, 4)}`}
+          </Text>
+          <Text className="w-14 text-right text-base font-semibold tabular-nums text-[#0F1B2E]">
+            {m.mark}
+          </Text>
+          <Text className="w-4 text-center text-zinc-400">›</Text>
+        </Pressable>
+      ))}
+    </>
+  );
+}
+
+/** Por mes si la lista trae meses (temporada); si no, por fecha. */
+export function GridDetail({
+  list,
+  empty,
+  onPickMonth,
+}: {
+  list: ChildGridList;
+  empty: string;
+  onPickMonth: (month: string) => void;
+}) {
+  return list.months ? (
+    <MonthRows list={list} empty={empty} onPick={onPickMonth} />
+  ) : (
+    <DayRows list={list} empty={empty} />
+  );
+}
+
 export function GridSection({
   title,
   empty,
   legend,
   list,
   accent,
+  onPickMonth,
 }: {
   title: string;
   empty: string;
   legend: string;
   list: ChildGridList;
   accent: string;
+  onPickMonth: (month: string) => void;
 }) {
   const t = useTranslations('');
   return (
@@ -136,23 +243,23 @@ export function GridSection({
           {t('team_grids.col_total')}: {list.total}
         </Text>
       </View>
-      <DayRows list={list} empty={empty} />
+      <GridDetail list={list} empty={empty} onPickMonth={onPickMonth} />
       <Text className="mt-2 text-[10px] text-zinc-400">{legend}</Text>
     </View>
   );
 }
 
 /**
- * Los PDF del equipo (`kinds`), con el mismo mes que la pantalla. Como en «Mi informe»:
+ * Los PDF del equipo (`kinds`), con el mismo periodo que la pantalla. Como en «Mi informe»:
  * en el móvil «descargar» es COMPARTIR (hoja del sistema). Sin red no se llama.
  */
 export function PdfButtons({
   teamId,
-  range,
+  period,
   kinds,
 }: {
   teamId: string;
-  range: ReportRange;
+  period: GridPeriod;
   kinds: readonly GridKind[];
 }) {
   const t = useTranslations('');
@@ -166,8 +273,10 @@ export function PdfButtons({
     setState('idle');
     try {
       const uri = await downloadServerFile(
-        gridPdfPath(appLocale(), teamId, kind, range),
-        `${kind}-${range.from}-${range.to}.pdf`,
+        gridPdfPath(appLocale(), teamId, kind, period),
+        period.mode === 'season'
+          ? `${kind}-temporada.pdf`
+          : `${kind}-${period.range.from}-${period.range.to}.pdf`,
       );
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, {

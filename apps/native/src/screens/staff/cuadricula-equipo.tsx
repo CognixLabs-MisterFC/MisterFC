@@ -7,7 +7,13 @@ import { useCached } from '@/data/use-cached';
 import { OfflineBanner, LoadingScreen, EmptyState, ScreenTitle } from '@/ui/feedback';
 import { useTranslations } from '@/locale/provider';
 import { loadTeamGridView, type GridKind, type TeamGridView } from '@/reports/cuadriculas-equipo';
-import { DayRows, MonthPicker, PdfButtons, useReportMonth } from '@/screens/reports/grid-parts';
+import {
+  GridDetail,
+  MonthPicker,
+  PdfButtons,
+  PeriodPicker,
+  useReportPeriod,
+} from '@/screens/reports/grid-parts';
 import { BRAND } from '@/theme';
 
 /**
@@ -15,11 +21,12 @@ import { BRAND } from '@/theme';
  * montan `/staff/cuadricula` y `/direction/cuadricula` desde la ficha del equipo).
  *
  * En el móvil no hay tabla ancha: lista de jugadores con su total y, al tocar uno, su
- * detalle por fecha (decisión de Jose, 10-12-2026). Mes a mes, como la familia, y el
- * PDF del mismo mes (las rutas de la web aceptan el token de la app).
+ * detalle por fecha (decisión de Jose, 10-12-2026). La temporada entera o un mes,
+ * como la familia; en la temporada el detalle va por mes y tocar un mes lo abre por
+ * días. El PDF, del mismo periodo (las rutas de la web aceptan el token de la app).
  *
  * Quién ve qué, core con el rol REAL del club: el entrenador, sus equipos; la
- * dirección, todos. Caché team-scoped por tipo y mes.
+ * dirección, todos. Caché team-scoped por tipo y periodo.
  */
 export function TeamGridScreen({
   teamId,
@@ -39,14 +46,15 @@ export function TeamGridScreen({
   const role = (activeClub?.role ?? null) as Role | null;
   const userId = user?.id ?? null;
   const accent = color || theme?.color || BRAND.navy;
-  const { month, setMonth, thisMonth, range } = useReportMonth();
+  const { mode, setMode, month, setMonth, thisMonth, period, periodKey, pickMonth } =
+    useReportPeriod();
   const [open, setOpen] = useState<string | null>(null);
 
   const { data, fromCache, loading } = useCached<TeamGridView | null>(
-    `${teamScopedCacheKey(`grid-${kind}`, clubId ?? 'none', teamId ?? 'none')}.${month}`,
+    `${teamScopedCacheKey(`grid-${kind}`, clubId ?? 'none', teamId ?? 'none')}.${periodKey}`,
     (sb) =>
       clubId && role && userId && teamId
-        ? loadTeamGridView(sb, { clubId, role, userId, teamId, kind, range })
+        ? loadTeamGridView(sb, { clubId, role, userId, teamId, kind, period })
         : Promise.resolve(null),
   );
 
@@ -57,12 +65,16 @@ export function TeamGridScreen({
       ? {
           title: 'team_grids.attendance.title',
           empty: 'team_grids.attendance.empty',
-          legend: 'team_grids.attendance.legend',
+          legend:
+            mode === 'season'
+              ? 'team_grids.attendance.legend_season'
+              : 'team_grids.attendance.legend',
         }
       : {
           title: 'team_grids.minutes.title',
           empty: 'team_grids.minutes.empty',
-          legend: 'team_grids.minutes.legend',
+          legend:
+            mode === 'season' ? 'team_grids.minutes.legend_season' : 'team_grids.minutes.legend',
         };
 
   return (
@@ -74,7 +86,10 @@ export function TeamGridScreen({
           {t(keys.title)}
         </Text>
 
-        <MonthPicker month={month} thisMonth={thisMonth} onChange={setMonth} />
+        <PeriodPicker mode={mode} onChange={setMode} accent={accent} />
+        {mode === 'month' ? (
+          <MonthPicker month={month} thisMonth={thisMonth} onChange={setMonth} />
+        ) : null}
 
         {loading ? (
           <LoadingScreen />
@@ -104,7 +119,7 @@ export function TeamGridScreen({
                   </Pressable>
                   {isOpen ? (
                     <View className="px-4 pb-2">
-                      <DayRows list={p.list} empty={t(keys.empty)} />
+                      <GridDetail list={p.list} empty={t(keys.empty)} onPickMonth={pickMonth} />
                     </View>
                   ) : null}
                 </View>
@@ -114,7 +129,7 @@ export function TeamGridScreen({
         )}
 
         <Text className="text-[10px] text-zinc-400">{t(keys.legend)}</Text>
-        <PdfButtons teamId={teamId} range={range} kinds={[kind]} />
+        <PdfButtons teamId={teamId} period={period} kinds={[kind]} />
       </ScrollView>
     </View>
   );
