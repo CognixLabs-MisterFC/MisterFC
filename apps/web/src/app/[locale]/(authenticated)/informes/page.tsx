@@ -17,9 +17,11 @@ const OTHER_REPORTS = ['estadisticas_equipo', 'asistencia', 'informes_dev', 'mi_
 
 /**
  * Índice «Informes» (decisión de Jose, 10-12-2026): solo ENLAZA. Las entradas sueltas
- * del menú se quedan donde estaban. Arriba, las cuadrículas de asistencia y minutos de
- * cada equipo que el usuario puede abrir (staff: el equipo entero; familia: solo la
- * fila de su hijo, lo recorta core); abajo, los informes de siempre.
+ * del menú se quedan donde estaban. Arriba, los informes en cuadrícula (asistencia y
+ * minutos): primero se elige el INFORME y dentro el equipo, con un selector (decisión
+ * de Jose, 10-12-2026: «con 15 equipos es una página interminable: 30 tarjetas»).
+ * Solo se enseñan si el usuario tiene algún equipo que abrir (staff: el equipo
+ * entero; familia: solo la fila de su hijo, lo recorta core). Abajo, los de siempre.
  */
 export default async function InformesPage({ params }: Props) {
   const { locale } = await params;
@@ -59,27 +61,22 @@ export default async function InformesPage({ params }: Props) {
             </CardContent>
           </Card>
         ) : (
-          teams.map((team) => (
-            <div key={team.id} className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium text-muted-foreground">{team.name}</h3>
-              <HubGridCards
-                items={[
-                  {
-                    key: 'asistencia',
-                    href: `/equipos/${team.id}/informes/asistencia`,
-                    icon: CalendarCheck,
-                    title: tGrids('attendance.title'),
-                  },
-                  {
-                    key: 'minutos',
-                    href: `/equipos/${team.id}/informes/minutos`,
-                    icon: Timer,
-                    title: tGrids('minutes.title'),
-                  },
-                ]}
-              />
-            </div>
-          ))
+          <HubGridCards
+            items={[
+              {
+                key: 'asistencia',
+                href: '/informes/asistencia',
+                icon: CalendarCheck,
+                title: tGrids('attendance.title'),
+              },
+              {
+                key: 'minutos',
+                href: '/informes/minutos',
+                icon: Timer,
+                title: tGrids('minutes.title'),
+              },
+            ]}
+          />
         )}
       </section>
 

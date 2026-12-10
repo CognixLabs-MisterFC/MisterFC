@@ -453,7 +453,7 @@ export default async function PlayerDetailPage({ params, searchParams }: Props) 
           {/* Cuadrículas del equipo actual; con más de un equipo, cada botón lo nombra. */}
           {currentTeams.flatMap((team) => [
             <Button key={`a-${team.id}`} asChild variant="outline" size="sm" className="gap-2">
-              <Link href={`/equipos/${team.id}/informes/asistencia`}>
+              <Link href={`/informes/asistencia?equipo=${team.id}`}>
                 <CalendarCheck className="size-4" aria-hidden />
                 <span>
                   {tGrids('attendance.title')}
@@ -462,7 +462,7 @@ export default async function PlayerDetailPage({ params, searchParams }: Props) 
               </Link>
             </Button>,
             <Button key={`m-${team.id}`} asChild variant="outline" size="sm" className="gap-2">
-              <Link href={`/equipos/${team.id}/informes/minutos`}>
+              <Link href={`/informes/minutos?equipo=${team.id}`}>
                 <Timer className="size-4" aria-hidden />
                 <span>
                   {tGrids('minutes.title')}

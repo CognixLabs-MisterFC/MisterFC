@@ -5999,12 +5999,18 @@
     }
   },
   "team_grids": {
-    "back": "Back to team",
+    "back_reports": "Back to reports",
+    "team_label": "Team",
     "export_pdf": "Export PDF",
     "range_from": "From",
     "range_to": "To",
     "range_apply": "Apply",
     "range_label": "From {from} to {to}",
+    "range_season": "Season",
+    "range_month": "Month",
+    "range_dates": "Dates",
+    "prev_month": "Previous month",
+    "next_month": "Next month",
     "col_dorsal": "#",
     "col_player": "Player",
     "col_total": "Total",
@@ -6013,6 +6019,7 @@
       "title": "Training attendance",
       "empty": "No training sessions in these dates.",
       "legend": "✓ attended · ✗ did not attend · blank: no register that day or not in the team. Total: sessions attended / sessions with register.",
+      "legend_season": "Each month: sessions attended / sessions with roll call. Empty: no roll call that month or not in the team. Click a month to see its days.",
       "attended": "Attended",
       "missed": "Did not attend",
       "file": "attendance"
@@ -6021,6 +6028,7 @@
       "title": "Minutes played",
       "empty": "No closed matches in these dates.",
       "legend": "Minutes in each closed match · 0: called up, did not play · —: not called up · blank: not in the team. Total: minutes played.",
+      "legend_season": "Minutes per month · 0: called up, did not play · —: not called up · empty: not in the team all month. Click a month to see its matches.",
       "file": "minutes"
     }
   },

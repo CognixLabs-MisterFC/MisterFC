@@ -5999,12 +5999,18 @@
     }
   },
   "team_grids": {
-    "back": "Volver al equipo",
+    "back_reports": "Volver a informes",
+    "team_label": "Equipo",
     "export_pdf": "Exportar PDF",
     "range_from": "Desde",
     "range_to": "Hasta",
     "range_apply": "Aplicar",
     "range_label": "Del {from} al {to}",
+    "range_season": "Temporada",
+    "range_month": "Mes",
+    "range_dates": "Fechas",
+    "prev_month": "Mes anterior",
+    "next_month": "Mes siguiente",
     "col_dorsal": "#",
     "col_player": "Jugador",
     "col_total": "Total",
@@ -6013,6 +6019,7 @@
       "title": "Asistencia a entrenamientos",
       "empty": "No hay entrenamientos en estas fechas.",
       "legend": "✓ fue · ✗ no fue · vacío: sin lista ese día o fuera del equipo. Total: entrenos a los que fue / entrenos con lista.",
+      "legend_season": "Cada mes: entrenos a los que fue / entrenos con lista. Vacío: sin lista ese mes o fuera del equipo. Pulsa un mes para ver sus días.",
       "attended": "Fue",
       "missed": "No fue",
       "file": "asistencia"
@@ -6021,6 +6028,7 @@
       "title": "Minutos jugados",
       "empty": "No hay partidos cerrados en estas fechas.",
       "legend": "Minutos de cada partido cerrado · 0: convocado sin jugar · —: no convocado · vacío: fuera del equipo. Total: minutos jugados.",
+      "legend_season": "Minutos de cada mes · 0: convocado sin jugar · —: no convocado · vacío: fuera del equipo todo el mes. Pulsa un mes para ver sus partidos.",
       "file": "minutos"
     }
   },

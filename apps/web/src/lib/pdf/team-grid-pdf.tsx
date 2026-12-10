@@ -16,6 +16,8 @@ import { BrandHeader, pdfStyles } from './shared';
 
 export const COLUMNS_PER_PAGE = 20;
 
+export type GridPdfColumn = { key: string; label: string };
+
 export type GridPdfCell = { kind: 'text'; text: string } | { kind: 'check' } | { kind: 'cross' };
 
 export type GridPdfRow = {
@@ -33,7 +35,7 @@ type Props = {
   legend: string;
   emptyText: string | null;
   headers: { player: string; total: string };
-  columns: { key: string; label: string }[];
+  columns: GridPdfColumn[];
   rows: GridPdfRow[];
 };
 
