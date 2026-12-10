@@ -1,9 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  getStaffLoginEmailsFromClient,
-  type Role,
-  type StaffLoginEmails,
-} from '@misterfc/core';
+import { getStaffLoginEmailsFromClient, type Role, type StaffLoginEmails } from '@misterfc/core';
 import { supabase } from '@/lib/supabase';
 import { reportDataError } from '@/lib/report-error';
 import { leerEmailsDeEntrada } from './staff-login-emails';
@@ -28,9 +24,7 @@ export function useStaffLoginEmails(
   // El resultado va con la clave (club·rol) que lo pidió: al cambiar de club no se
   // pintan, ni un instante, los emails del club anterior.
   const clave = `${clubId ?? ''}|${role ?? ''}`;
-  const [estado, setEstado] = useState<{ clave: string; valor: StaffLoginEmails } | null>(
-    null,
-  );
+  const [estado, setEstado] = useState<{ clave: string; valor: StaffLoginEmails } | null>(null);
 
   useEffect(() => {
     let vigente = true;

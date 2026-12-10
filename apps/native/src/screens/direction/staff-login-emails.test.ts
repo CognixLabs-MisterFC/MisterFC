@@ -20,9 +20,9 @@ describe('leerEmailsDeEntrada', () => {
   it('si la lectura LANZA, resuelve en error y lo informa (no se queda cargando)', async () => {
     const fallo = new Error('sin red');
     const onError = vi.fn();
-    await expect(
-      leerEmailsDeEntrada(() => Promise.reject(fallo), onError),
-    ).resolves.toEqual({ kind: 'error' });
+    await expect(leerEmailsDeEntrada(() => Promise.reject(fallo), onError)).resolves.toEqual({
+      kind: 'error',
+    });
     expect(onError).toHaveBeenCalledWith(fallo);
   });
 });
