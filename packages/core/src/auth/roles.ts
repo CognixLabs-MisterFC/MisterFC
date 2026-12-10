@@ -66,6 +66,19 @@ export const IMPORT_PLAYERS_ROLES: readonly Role[] = STAFF_ROLES.filter(
 );
 
 /**
+ * Quién hace el CAMBIO DE TEMPORADA (rollover): abrir la siguiente, colocar y
+ * quitar jugadores en ella (`/equipos/reasignacion`) y finalizar
+ * (`/equipos/finalizar`). admin_club y director (decisión de Jose, 10-12-2026: el
+ * director quedó fuera por un olvido —las funciones eran anteriores al rol—, igual
+ * que en el CSV). El coordinador no.
+ *
+ * Es el mismo corte que hacen en la base las cuatro funciones del rollover
+ * (`open_next_season`, `place_players_in_upcoming`, `unplace_player_from_upcoming`,
+ * `finalize_active_season`; migración 20261131000000), que son la autoridad.
+ */
+export const SEASON_ROLLOVER_ROLES: readonly Role[] = ['admin_club', 'director'];
+
+/**
  * Entrenadores de EQUIPO (rol de club principal/ayudante). NO incluye director:
  * es la identidad "entreno equipos", no un rol de administración de club. La usan
  * el hub "mis-equipos" y los flujos que preguntan "¿es este user entrenador?".

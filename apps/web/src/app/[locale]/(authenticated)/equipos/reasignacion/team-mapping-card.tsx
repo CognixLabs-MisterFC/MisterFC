@@ -36,7 +36,7 @@ type Props = {
 
 /**
  * Rework C · C7+C9 — tarjeta de mapeo de un equipo de la temporada ACTIVA hacia
- * un equipo de la UPCOMING. El admin elige destino (puede ser de otra categoría):
+ * un equipo de la UPCOMING. La dirección elige destino (puede ser de otra categoría):
  * marca jugadores y "Colocar" los lleva al destino; los que ya están colocados en
  * ese destino muestran "Quitar" (C9, desasigna sin tocar la temporada activa).
  */

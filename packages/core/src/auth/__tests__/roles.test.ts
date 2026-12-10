@@ -6,6 +6,7 @@ import {
   COACH_ROLES,
   ALL_CLUB_ROLES,
   IMPORT_PLAYERS_ROLES,
+  SEASON_ROLLOVER_ROLES,
 } from '../roles';
 
 /**
@@ -77,6 +78,12 @@ describe('familias de rol de club', () => {
       'entrenador_ayudante',
       'entrenador_principal',
     ]);
+  });
+
+  // 10-12-2026 — cambio de temporada: el director entra (las funciones del
+  // rollover eran anteriores al rol), el coordinador no.
+  it('SEASON_ROLLOVER_ROLES = admin_club y director', () => {
+    expect([...SEASON_ROLLOVER_ROLES].sort()).toEqual(['admin_club', 'director']);
   });
 
   it('las familias de gestión son subconjuntos coherentes', () => {
