@@ -8,17 +8,24 @@ import { OfflineBanner, LoadingScreen, EmptyState } from '@/ui/feedback';
 import { ChildSelector } from '@/ui/child-selector';
 import { useTranslations } from '@/locale/provider';
 import { loadChildTeamReports, type ChildTeamReport } from '@/reports/cuadriculas-familia';
-import { GridSection, MonthPicker, PdfButtons, useReportMonth } from '@/screens/reports/grid-parts';
+import {
+  GridSection,
+  MonthPicker,
+  PdfButtons,
+  PeriodPicker,
+  useReportPeriod,
+} from '@/screens/reports/grid-parts';
 import { BRAND } from '@/theme';
 
 /**
- * Asistencia y minutos del HIJO ACTIVO, mes a mes: la vista de familia del bloque de
+ * Asistencia y minutos del HIJO ACTIVO, por temporada (detalle por mes) o mes a mes
+ * (decisión de Jose, 10-12-2026): la vista de familia del bloque de
  * informes, que en la web no ve nadie con el corte de familias encendido. Datos y
  * permisos, de core: los MISMOS `getTeam*GridFromClient` que la web.
  *
  * La carga (`loadChildTeamReports`) va con rol `jugador` fijo: ver allí por qué.
  *
- * Caché PLAYER-SCOPED por mes. El PDF lo genera la web (las mismas rutas que en el
+ * Caché PLAYER-SCOPED por periodo. El PDF lo genera la web (las mismas rutas que en el
  * navegador) con el token de la app, como el de «Mi informe».
  */
 export function AsistenciaMinutosScreen() {
@@ -31,13 +38,14 @@ export function AsistenciaMinutosScreen() {
   const playerId = activePlayer?.id ?? null;
   const accent = theme?.color ?? BRAND.navy;
 
-  const { month, setMonth, thisMonth, range } = useReportMonth();
+  const { mode, setMode, month, setMonth, thisMonth, period, periodKey, pickMonth } =
+    useReportPeriod();
 
   const { data, fromCache, loading } = useCached<ChildTeamReport[] | null>(
-    `${playerScopedCacheKey('asistencia-minutos', clubId ?? 'none', playerId ?? 'none')}.${month}`,
+    `${playerScopedCacheKey('asistencia-minutos', clubId ?? 'none', playerId ?? 'none')}.${periodKey}`,
     (sb) =>
       clubId && userId && playerId
-        ? loadChildTeamReports(sb, { clubId, userId, playerId, range })
+        ? loadChildTeamReports(sb, { clubId, userId, playerId, period })
         : Promise.resolve(null),
   );
 
@@ -49,7 +57,10 @@ export function AsistenciaMinutosScreen() {
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 32 }}>
         <ChildSelector readOnly />
 
-        <MonthPicker month={month} thisMonth={thisMonth} onChange={setMonth} />
+        <PeriodPicker mode={mode} onChange={setMode} accent={accent} />
+        {mode === 'month' ? (
+          <MonthPicker month={month} thisMonth={thisMonth} onChange={setMonth} />
+        ) : null}
 
         {loading ? (
           <LoadingScreen />
@@ -65,21 +76,31 @@ export function AsistenciaMinutosScreen() {
                 <GridSection
                   title={t('team_grids.attendance.title')}
                   empty={t('team_grids.attendance.empty')}
-                  legend={t('team_grids.attendance.legend')}
+                  legend={t(
+                    mode === 'season'
+                      ? 'team_grids.attendance.legend_season'
+                      : 'team_grids.attendance.legend',
+                  )}
                   list={r.attendance}
                   accent={accent}
+                  onPickMonth={pickMonth}
                 />
               ) : null}
               {r.minutes ? (
                 <GridSection
                   title={t('team_grids.minutes.title')}
                   empty={t('team_grids.minutes.empty')}
-                  legend={t('team_grids.minutes.legend')}
+                  legend={t(
+                    mode === 'season'
+                      ? 'team_grids.minutes.legend_season'
+                      : 'team_grids.minutes.legend',
+                  )}
                   list={r.minutes}
                   accent={accent}
+                  onPickMonth={pickMonth}
                 />
               ) : null}
-              <PdfButtons teamId={r.team.id} range={range} kinds={['asistencia', 'minutos']} />
+              <PdfButtons teamId={r.team.id} period={period} kinds={['asistencia', 'minutos']} />
             </View>
           ))
         )}
