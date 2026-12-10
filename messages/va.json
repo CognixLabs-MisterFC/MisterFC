@@ -700,7 +700,8 @@
       "sesiones": "Sessions",
       "supresiones": "Supressions",
       "platform": "Consola de plataforma",
-      "patrocinadores": "Patrocinadors"
+      "patrocinadores": "Patrocinadors",
+      "informes": "Informes"
     },
     "collapse_sidebar": "Amaga el menú",
     "expand_sidebar": "Mostra el menú",
@@ -6020,6 +6021,31 @@
       "empty": "No hi ha partits tancats en estes dates.",
       "legend": "Minuts de cada partit tancat · 0: convocat sense jugar · —: no convocat · buit: fora de l'equip. Total: minuts jugats.",
       "file": "minuts"
+    }
+  },
+  "reports_index": {
+    "title": "Informes",
+    "subtitle": "Tots els informes del club en un lloc. Els accessos de sempre continuen on eren.",
+    "by_team": "Per equip",
+    "no_teams": "No tens equips amb informes en aquesta temporada.",
+    "other": "Altres informes",
+    "links": {
+      "estadisticas_equipo": {
+        "title": "Estadístiques per equip",
+        "description": "Resultats i mètriques agregades per equip."
+      },
+      "asistencia": {
+        "title": "Assistència",
+        "description": "Confirma i consulta l'assistència als entrenaments."
+      },
+      "informes_dev": {
+        "title": "Campanyes d'informes",
+        "description": "Campanyes d'avaluació: progrés, dates i publicació."
+      },
+      "mi_informe": {
+        "title": "Informe de desenvolupament",
+        "description": "L'avaluació que comparteix el club."
+      }
     }
   }
 }

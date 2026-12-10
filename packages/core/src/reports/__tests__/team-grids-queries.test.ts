@@ -4,6 +4,7 @@ import type { Database } from '../../supabase/types';
 import {
   getTeamAttendanceGridFromClient,
   getTeamMinutesGridFromClient,
+  listReportTeamsFromClient,
 } from '../team-grids-queries';
 
 /**
@@ -36,6 +37,7 @@ function makeClient(tables: Record<string, Record<string, unknown>[]>) {
           if (col.includes('.') || !(col in r)) return true;
           if (op === 'eq') return r[col] === val;
           if (op === 'in') return (val as unknown[]).includes(r[col]);
+          if (op === 'is') return r[col] === val;
           return true;
         }),
       );
@@ -282,5 +284,75 @@ describe('getTeamMinutesGridFromClient', () => {
     });
     expect(out).toBeNull();
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe('listReportTeamsFromClient', () => {
+  const tables = {
+    seasons: [
+      { club_id: 'club-1', label: '2025-26', status: 'closed' },
+      { club_id: 'club-1', label: '2026-27', status: 'active' },
+    ],
+    teams: [
+      { id: 't-b', club_id: 'club-1', name: 'Benjamín A', season: '2026-27' },
+      { id: 't-a', club_id: 'club-1', name: 'Alevín A', season: '2026-27' },
+      { id: 't-viejo', club_id: 'club-1', name: 'Alevín A', season: '2025-26' },
+      { id: 't-ajeno', club_id: 'club-2', name: 'Alevín A', season: '2026-27' },
+    ],
+    team_members: [
+      { team_id: 't-viejo', player_id: 'hijo', left_at: '2026-06-30' },
+      // Cambió de equipo dentro de la temporada: ya no está en el A.
+      { team_id: 't-a', player_id: 'hijo', left_at: '2026-10-01' },
+      { team_id: 't-b', player_id: 'hijo', left_at: null },
+      { team_id: 't-a', player_id: 'compi', left_at: null },
+    ],
+    player_accounts: [{ player_id: 'hijo', players: { club_id: 'club-1' } }],
+    team_staff: [
+      {
+        team_id: 't-a',
+        teams: { season: '2026-27' },
+        memberships: { profile_id: 'u-ent', club_id: 'club-1' },
+      },
+    ],
+  };
+  const quien = (role: 'director' | 'entrenador_principal' | 'jugador', userId: string) => ({
+    clubId: 'club-1',
+    role,
+    userId,
+  });
+  const ids = (teams: { id: string }[]) => teams.map((t) => t.id);
+
+  it('el director: los equipos del club en la temporada activa, por nombre', async () => {
+    const { client } = makeClient(tables);
+    expect(ids(await listReportTeamsFromClient(client, quien('director', 'u-dir')))).toEqual([
+      't-a',
+      't-b',
+    ]);
+  });
+
+  it('el entrenador: solo los suyos', async () => {
+    const { client } = makeClient(tables);
+    const out = await listReportTeamsFromClient(client, quien('entrenador_principal', 'u-ent'));
+    expect(ids(out)).toEqual(['t-a']);
+  });
+
+  it('la familia: el equipo en el que está ahora su hijo, y la consulta pide solo a su hijo', async () => {
+    const { client, calls } = makeClient(tables);
+    const out = await listReportTeamsFromClient(client, quien('jugador', 'u-fam'));
+    expect(ids(out)).toEqual(['t-b']);
+    expect(filtrosPorJugador(calls, 'team_members')).toEqual([['hijo']]);
+  });
+
+  it('un entrenador sin equipos: ninguno, y no se leen equipos', async () => {
+    const { client, calls } = makeClient({ ...tables, team_staff: [] });
+    const out = await listReportTeamsFromClient(client, quien('entrenador_principal', 'u-ent'));
+    expect(out).toEqual([]);
+    expect(calls.some((c) => c.table === 'teams')).toBe(false);
+  });
+
+  it('una cuenta sin jugadores en el club: ninguno, y no se leen equipos', async () => {
+    const { client, calls } = makeClient({ ...tables, player_accounts: [] });
+    expect(await listReportTeamsFromClient(client, quien('jugador', 'u-fam'))).toEqual([]);
+    expect(calls.some((c) => c.table === 'teams')).toBe(false);
   });
 });

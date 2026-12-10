@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { setRequestLocale, getTranslations } from 'next-intl/server';
-import { ArrowLeft, Download, ClipboardList } from 'lucide-react';
+import { ArrowLeft, Download, ClipboardList, CalendarCheck, Timer } from 'lucide-react';
 import {
   createSupabaseServerClient,
   MANAGER_ROLES,
@@ -191,7 +191,7 @@ export default async function PlayerDetailPage({ params, searchParams }: Props) 
   const { data: history } = await supabase
     .from('team_members')
     .select(
-      'id, joined_at, left_at, dorsal_in_team, position_in_team, teams!inner(name, season, categories!inner(name))'
+      'id, team_id, joined_at, left_at, dorsal_in_team, position_in_team, teams!inner(name, season, categories!inner(name))'
     )
     .eq('player_id', player.id)
     .order('joined_at', { ascending: false });
@@ -366,6 +366,11 @@ export default async function PlayerDetailPage({ params, searchParams }: Props) 
   }));
 
   const hasActiveAssignment = (history ?? []).some((h) => h.left_at === null);
+  // Equipos en los que está ahora: enlazan a sus cuadrículas de asistencia y minutos.
+  const currentTeams = (history ?? [])
+    .filter((h) => h.left_at === null)
+    .map((h) => ({ id: h.team_id, name: (h.teams as { name: string } | null)?.name ?? '' }));
+  const tGrids = await getTranslations('team_grids');
   const fullName = `${player.first_name} ${player.last_name}`;
 
   // Marcador "Sin app": sale de las cuentas ya cargadas (sin query extra). Las
@@ -445,6 +450,27 @@ export default async function PlayerDetailPage({ params, searchParams }: Props) 
               </Link>
             </Button>
           )}
+          {/* Cuadrículas del equipo actual; con más de un equipo, cada botón lo nombra. */}
+          {currentTeams.flatMap((team) => [
+            <Button key={`a-${team.id}`} asChild variant="outline" size="sm" className="gap-2">
+              <Link href={`/equipos/${team.id}/informes/asistencia`}>
+                <CalendarCheck className="size-4" aria-hidden />
+                <span>
+                  {tGrids('attendance.title')}
+                  {currentTeams.length > 1 && ` · ${team.name}`}
+                </span>
+              </Link>
+            </Button>,
+            <Button key={`m-${team.id}`} asChild variant="outline" size="sm" className="gap-2">
+              <Link href={`/equipos/${team.id}/informes/minutos`}>
+                <Timer className="size-4" aria-hidden />
+                <span>
+                  {tGrids('minutes.title')}
+                  {currentTeams.length > 1 && ` · ${team.name}`}
+                </span>
+              </Link>
+            </Button>,
+          ])}
           {/* PDF del expediente (9.B-6): Route Handler con RLS heredada. */}
           <Button asChild variant="outline" size="sm" className="gap-2">
             <a href={`/${locale}/jugadores/${player.id}/pdf`}>

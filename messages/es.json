@@ -508,7 +508,8 @@
       "sesiones": "Sesiones",
       "supresiones": "Supresiones",
       "platform": "Consola de plataforma",
-      "patrocinadores": "Patrocinadores"
+      "patrocinadores": "Patrocinadores",
+      "informes": "Informes"
     },
     "collapse_sidebar": "Ocultar el menú",
     "expand_sidebar": "Mostrar el menú",
@@ -6020,6 +6021,31 @@
       "empty": "No hay partidos cerrados en estas fechas.",
       "legend": "Minutos de cada partido cerrado · 0: convocado sin jugar · —: no convocado · vacío: fuera del equipo. Total: minutos jugados.",
       "file": "minutos"
+    }
+  },
+  "reports_index": {
+    "title": "Informes",
+    "subtitle": "Todos los informes del club en un sitio. Los accesos de siempre siguen donde estaban.",
+    "by_team": "Por equipo",
+    "no_teams": "No tienes equipos con informes en esta temporada.",
+    "other": "Otros informes",
+    "links": {
+      "estadisticas_equipo": {
+        "title": "Estadísticas por equipo",
+        "description": "Resultados y métricas agregadas por equipo."
+      },
+      "asistencia": {
+        "title": "Asistencia",
+        "description": "Confirma y consulta la asistencia a los entrenamientos."
+      },
+      "informes_dev": {
+        "title": "Campañas de informes",
+        "description": "Campañas de evaluación: progreso, fechas y publicación."
+      },
+      "mi_informe": {
+        "title": "Informe de desarrollo",
+        "description": "La evaluación que comparte el club."
+      }
     }
   }
 }

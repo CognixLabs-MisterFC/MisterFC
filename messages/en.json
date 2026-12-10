@@ -700,7 +700,8 @@
       "sesiones": "Sessions",
       "supresiones": "Erasure requests",
       "platform": "Platform console",
-      "patrocinadores": "Sponsors"
+      "patrocinadores": "Sponsors",
+      "informes": "Reports"
     },
     "collapse_sidebar": "Hide menu",
     "expand_sidebar": "Show menu",
@@ -6020,6 +6021,31 @@
       "empty": "No closed matches in these dates.",
       "legend": "Minutes in each closed match · 0: called up, did not play · —: not called up · blank: not in the team. Total: minutes played.",
       "file": "minutes"
+    }
+  },
+  "reports_index": {
+    "title": "Reports",
+    "subtitle": "All the club reports in one place. The usual shortcuts stay where they were.",
+    "by_team": "By team",
+    "no_teams": "You have no teams with reports this season.",
+    "other": "Other reports",
+    "links": {
+      "estadisticas_equipo": {
+        "title": "Team statistics",
+        "description": "Aggregated results and metrics by team."
+      },
+      "asistencia": {
+        "title": "Attendance",
+        "description": "Confirm and review training attendance."
+      },
+      "informes_dev": {
+        "title": "Report campaigns",
+        "description": "Evaluation campaigns: progress, deadlines and publishing."
+      },
+      "mi_informe": {
+        "title": "Development report",
+        "description": "The evaluation shared by the club."
+      }
     }
   }
 }

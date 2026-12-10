@@ -8,6 +8,7 @@ import {
   createSupabaseServerClient,
   getTeamAttendanceGridFromClient,
   getTeamMinutesGridFromClient,
+  listReportTeamsFromClient,
   resolveReportRange,
   type ReportRange,
   type ReportRangeSearchParams,
@@ -43,6 +44,16 @@ export async function loadTeamAttendanceGrid(
 export async function loadTeamMinutesGrid(ctx: ShellContext, teamId: string, range: ReportRange) {
   const { supabase, params } = await gridParams(ctx, teamId, range);
   return getTeamMinutesGridFromClient(supabase, params);
+}
+
+/** Equipos que el índice `/informes` enseña: los mismos que las cuadrículas abren. */
+export async function loadReportTeams(ctx: ShellContext) {
+  const supabase = createSupabaseServerClient(await createCookieAdapter());
+  return listReportTeamsFromClient(supabase, {
+    clubId: ctx.activeClub.club.id,
+    role: ctx.activeClub.role as Role,
+    userId: ctx.user.id,
+  });
 }
 
 /**

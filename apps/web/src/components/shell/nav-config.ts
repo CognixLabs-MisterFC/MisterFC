@@ -32,6 +32,7 @@ import {
   Settings,
   BookOpen,
   Handshake,
+  FileChartColumn,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -201,6 +202,11 @@ export const NAV: readonly NavEntry[] = [
   // marcador/estado/minuto en vivo. Independiente de la gestión de partidos.
   { key: 'directos', href: '/directos', icon: Radio, roles: ALL },
 
+  // 10-12-2026 — «Informes»: un ÍNDICE que enlaza (decisión de Jose: las entradas
+  // sueltas se quedan donde están). Cuadrículas de asistencia y minutos por equipo +
+  // los informes de siempre. Cada rol ve lo suyo: lo recorta la página.
+  { key: 'informes', href: '/informes', icon: FileChartColumn, roles: ALL },
+
   { key: 'mi_ficha', href: '/mi-ficha', icon: LineChart, roles: ['jugador'] },
   // Informe de desarrollo (familia/jugador): ruta propia, fuera de /mi-ficha.
   { key: 'mi_informe', href: '/mi-informe', icon: FileText, roles: ['jugador'] },
@@ -271,4 +277,14 @@ export function getHubChildren(hubKey: string, role: Role): NavLink[] {
   const hub = NAV.find((e) => isNavHub(e) && e.key === hubKey);
   if (!hub || !isNavHub(hub)) return [];
   return hub.children.filter((c) => c.roles.includes(role));
+}
+
+/**
+ * Enlaces (hojas, estén o no dentro de un hub) con esas claves que el rol ve, en el
+ * orden pedido. Lo usa el índice `/informes` para enlazar a los informes de siempre
+ * con los MISMOS roles que el menú.
+ */
+export function getNavLinks(keys: readonly string[], role: Role): NavLink[] {
+  const leaves = NAV.flatMap((e) => (isNavHub(e) ? e.children : [e]));
+  return keys.flatMap((k) => leaves.filter((l) => l.key === k && l.roles.includes(role)));
 }
