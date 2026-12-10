@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AttendanceGrid, Database, GridColumn, MinutesGrid } from '@misterfc/core';
+import {
+  childAttendanceList,
+  childMinutesList,
+  childTeamReports,
+  gridPdfPath,
+  loadChildTeamReports,
+  monthRange,
+  shiftMonth,
+} from './cuadriculas-familia';
 
 const core = vi.hoisted(() => ({
   listReportTeamsFromClient: vi.fn(),
@@ -11,16 +20,6 @@ vi.mock('@misterfc/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@misterfc/core')>()),
   ...core,
 }));
-
-import {
-  childAttendanceList,
-  childMinutesList,
-  childTeamReports,
-  gridPdfPath,
-  loadChildTeamReports,
-  monthRange,
-  shiftMonth,
-} from './cuadriculas-familia';
 
 const col = (eventId: string, date: string): GridColumn => ({
   eventId,

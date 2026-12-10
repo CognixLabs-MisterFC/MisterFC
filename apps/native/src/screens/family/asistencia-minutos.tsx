@@ -43,8 +43,9 @@ export function AsistenciaMinutosScreen() {
   const playerId = activePlayer?.id ?? null;
   const accent = theme?.color ?? BRAND.navy;
 
-  // «Hoy» en Madrid: el mismo que usa el rango por defecto de la web.
-  const today = resolveReportRange({}, Date.now()).to;
+  // «Hoy» en Madrid: el mismo que usa el rango por defecto de la web. Se fija al
+  // montar (en el render, `Date.now()` no es puro).
+  const [today] = useState(() => resolveReportRange({}, Date.now()).to);
   const thisMonth = monthOf(today);
   const [month, setMonth] = useState(thisMonth);
   const range = monthRange(month, today);
