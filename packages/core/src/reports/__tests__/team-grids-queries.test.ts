@@ -5,6 +5,7 @@ import {
   getTeamAttendanceGridFromClient,
   getTeamMinutesGridFromClient,
   listReportTeamsFromClient,
+  resolveTeamReportViewerFromClient,
 } from '../team-grids-queries';
 
 /**
@@ -354,5 +355,46 @@ describe('listReportTeamsFromClient', () => {
     const { client, calls } = makeClient({ ...tables, player_accounts: [] });
     expect(await listReportTeamsFromClient(client, quien('jugador', 'u-fam'))).toEqual([]);
     expect(calls.some((c) => c.table === 'teams')).toBe(false);
+  });
+});
+
+describe('resolveTeamReportViewerFromClient (token de la app, sin club activo)', () => {
+  const tables = {
+    teams: [{ id: 't-1', club_id: 'club-1' }],
+    memberships: [
+      { profile_id: 'u-fam', club_id: 'club-2', role: 'director', left_at: null },
+      { profile_id: 'u-fam', club_id: 'club-1', role: 'jugador', left_at: null },
+      { profile_id: 'u-ex', club_id: 'club-1', role: 'jugador', left_at: '2026-09-01' },
+      { profile_id: 'u-otro', club_id: 'club-2', role: 'director', left_at: null },
+    ],
+  };
+
+  it('el club sale del EQUIPO y el rol, de la membresía viva en ese club', async () => {
+    const { client } = makeClient(tables);
+    expect(
+      await resolveTeamReportViewerFromClient(client, { teamId: 't-1', userId: 'u-fam' }),
+    ).toEqual({ clubId: 'club-1', role: 'jugador' });
+  });
+
+  it('una membresía que ya se cerró no cuenta', async () => {
+    const { client } = makeClient(tables);
+    expect(
+      await resolveTeamReportViewerFromClient(client, { teamId: 't-1', userId: 'u-ex' }),
+    ).toBeNull();
+  });
+
+  it('ser de OTRO club no da rol en este', async () => {
+    const { client } = makeClient(tables);
+    expect(
+      await resolveTeamReportViewerFromClient(client, { teamId: 't-1', userId: 'u-otro' }),
+    ).toBeNull();
+  });
+
+  it('un equipo que no ve (o no existe) → null, sin mirar membresías', async () => {
+    const { client, calls } = makeClient(tables);
+    expect(
+      await resolveTeamReportViewerFromClient(client, { teamId: 't-x', userId: 'u-fam' }),
+    ).toBeNull();
+    expect(calls.map((c) => c.table)).toEqual(['teams']);
   });
 });

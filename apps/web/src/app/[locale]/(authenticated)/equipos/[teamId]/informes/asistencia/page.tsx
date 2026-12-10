@@ -26,6 +26,7 @@ import { TeamGridTable } from '@/components/reports/team-grid-table';
 import {
   formatGridDate,
   formatRangeDate,
+  gridViewerFromShell,
   loadTeamAttendanceGrid,
   reportRangeFromSearch,
 } from '@/lib/team-grids';
@@ -43,7 +44,7 @@ export default async function TeamAttendanceGridPage({ params, searchParams }: P
   if (!ctx) redirect(`/${locale}/signin`);
 
   const range = reportRangeFromSearch(await searchParams);
-  const data = await loadTeamAttendanceGrid(ctx, teamId, range);
+  const data = await loadTeamAttendanceGrid(await gridViewerFromShell(ctx), teamId, range);
   if (!data) notFound();
 
   const t = await getTranslations('team_grids');

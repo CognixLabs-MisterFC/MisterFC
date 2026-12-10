@@ -1,20 +1,20 @@
 /**
  * PDF del informe de MINUTOS por equipo (cuadrícula), con el MISMO rango que la
- * página (`?desde=&hasta=`, leído con `reportRangeFromSearch`). Misma sesión y mismo
- * recorte que la página: core decide quién ve qué; null → 404. Celdas con el MISMO
+ * página (`?desde=&hasta=`, leído con `reportRangeFromSearch`). Sesión de la web
+ * (cookie) o token de la app (bearer, como «Mi informe»), y el mismo recorte que la
+ * página: core decide quién ve qué; null → 404. Celdas con el MISMO
  * texto que la página (`minutesCellText`): «0», «—» y vacía no se confunden.
  */
 
 import { getTranslations } from 'next-intl/server';
-import { createSupabaseServerClient, formatPlayerName, minutesCellText } from '@misterfc/core';
-import { createCookieAdapter } from '@/lib/supabase-cookies';
-import { loadShellContext } from '@/lib/auth-shell';
+import { formatPlayerName, minutesCellText } from '@misterfc/core';
 import { clubLogoDataUrl } from '@/lib/pdf/club-logo-data';
 import { pdfResponse, slugForFile } from '@/lib/pdf/shared';
 import { TeamGridPdfDocument } from '@/lib/pdf/team-grid-pdf';
 import {
   formatGridDate,
   formatRangeDate,
+  gridViewerFromRequest,
   loadTeamMinutesGrid,
   reportRangeFromSearch,
 } from '@/lib/team-grids';
@@ -28,22 +28,24 @@ export async function GET(
 ): Promise<Response> {
   const { locale, teamId } = await params;
 
-  const ctx = await loadShellContext();
-  if (!ctx) return new Response('Unauthorized', { status: 401 });
+  // Cookie (web) o bearer (app nativa); cliente del usuario, nunca admin.
+  const viewer = await gridViewerFromRequest(req, teamId);
+  if (viewer === 'unauthorized') return new Response('Unauthorized', { status: 401 });
+  if (viewer === 'not_found') return new Response('Not found', { status: 404 });
 
   const sp = new URL(req.url).searchParams;
   const range = reportRangeFromSearch({
     desde: sp.get('desde') ?? undefined,
     hasta: sp.get('hasta') ?? undefined,
   });
-  const data = await loadTeamMinutesGrid(ctx, teamId, range);
+  const data = await loadTeamMinutesGrid(viewer, teamId, range);
   if (!data) return new Response('Not found', { status: 404 });
 
-  const supabase = createSupabaseServerClient(await createCookieAdapter());
+  const { supabase } = viewer;
   const { data: club } = await supabase
     .from('clubs')
     .select('name, logo_path')
-    .eq('id', ctx.activeClub.club.id)
+    .eq('id', viewer.clubId)
     .maybeSingle();
   const logoDataUrl = await clubLogoDataUrl(supabase, club?.logo_path ?? null);
 

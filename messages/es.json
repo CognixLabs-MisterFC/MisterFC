@@ -5107,7 +5107,8 @@
     "post_partido": "Post-partido",
     "sesion_del_dia": "Sesión del día",
     "partidos": "Partidos",
-    "informes": "Informes"
+    "informes": "Informes",
+    "asistencia_minutos": "Asistencia y minutos"
   },
   "child": {
     "none": "No tienes ningún hijo en este club"
@@ -6022,6 +6023,13 @@
       "legend": "Minutos de cada partido cerrado · 0: convocado sin jugar · —: no convocado · vacío: fuera del equipo. Total: minutos jugados.",
       "file": "minutos"
     }
+  },
+  "family_grids": {
+    "prev_month": "Mes anterior",
+    "next_month": "Mes siguiente",
+    "none": "No hay asistencia ni minutos de este mes.",
+    "pdf_attendance": "PDF de asistencia",
+    "pdf_minutes": "PDF de minutos"
   },
   "reports_index": {
     "title": "Informes",

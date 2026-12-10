@@ -4,12 +4,15 @@
  * (`getTeam*GridFromClient`): null = este usuario no ve ese equipo.
  */
 
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   createSupabaseServerClient,
   getTeamAttendanceGridFromClient,
   getTeamMinutesGridFromClient,
   listReportTeamsFromClient,
   resolveReportRange,
+  resolveTeamReportViewerFromClient,
+  type Database,
   type ReportRange,
   type ReportRangeSearchParams,
   type Role,
@@ -17,33 +20,68 @@ import {
 import { createCookieAdapter } from '@/lib/supabase-cookies';
 import type { ShellContext } from '@/lib/auth-shell';
 import { intlLocale } from '@/lib/intl-locale';
+import { resolveUserFromRequest } from '@/lib/resolve-user';
 
-async function gridParams(ctx: ShellContext, teamId: string, range: ReportRange) {
-  const supabase = createSupabaseServerClient(await createCookieAdapter());
+/** Quién mira la cuadrícula: su cliente (nunca admin), su club y su rol. */
+export type GridViewer = {
+  supabase: SupabaseClient<Database>;
+  clubId: string;
+  role: Role;
+  userId: string;
+};
+
+/** Para las páginas: la sesión de la web y su club activo. */
+export async function gridViewerFromShell(ctx: ShellContext): Promise<GridViewer> {
   return {
-    supabase,
-    params: {
-      clubId: ctx.activeClub.club.id,
-      role: ctx.activeClub.role as Role,
-      userId: ctx.user.id,
-      teamId,
-      range,
-    },
+    supabase: createSupabaseServerClient(await createCookieAdapter()),
+    clubId: ctx.activeClub.club.id,
+    role: ctx.activeClub.role as Role,
+    userId: ctx.user.id,
   };
 }
 
+/**
+ * Para las rutas del PDF: cookie (web, con su club activo, como antes) o
+ * `Authorization: Bearer` (app nativa, como el PDF de «Mi informe»). Con el token
+ * no hay club activo: el club sale del equipo y el rol, de la membresía viva en
+ * ese club (core).
+ */
+export async function gridViewerFromRequest(
+  req: Request,
+  teamId: string,
+): Promise<GridViewer | 'unauthorized' | 'not_found'> {
+  const auth = await resolveUserFromRequest(req);
+  if (!auth) return 'unauthorized';
+  if (auth.shell) {
+    return {
+      supabase: auth.supabase,
+      clubId: auth.shell.activeClub.club.id,
+      role: auth.shell.activeClub.role as Role,
+      userId: auth.user.id,
+    };
+  }
+  const viewer = await resolveTeamReportViewerFromClient(auth.supabase, {
+    teamId,
+    userId: auth.user.id,
+  });
+  if (!viewer) return 'not_found';
+  return { supabase: auth.supabase, ...viewer, userId: auth.user.id };
+}
+
+function gridParams(viewer: GridViewer, teamId: string, range: ReportRange) {
+  return { clubId: viewer.clubId, role: viewer.role, userId: viewer.userId, teamId, range };
+}
+
 export async function loadTeamAttendanceGrid(
-  ctx: ShellContext,
+  viewer: GridViewer,
   teamId: string,
   range: ReportRange,
 ) {
-  const { supabase, params } = await gridParams(ctx, teamId, range);
-  return getTeamAttendanceGridFromClient(supabase, params);
+  return getTeamAttendanceGridFromClient(viewer.supabase, gridParams(viewer, teamId, range));
 }
 
-export async function loadTeamMinutesGrid(ctx: ShellContext, teamId: string, range: ReportRange) {
-  const { supabase, params } = await gridParams(ctx, teamId, range);
-  return getTeamMinutesGridFromClient(supabase, params);
+export async function loadTeamMinutesGrid(viewer: GridViewer, teamId: string, range: ReportRange) {
+  return getTeamMinutesGridFromClient(viewer.supabase, gridParams(viewer, teamId, range));
 }
 
 /** Equipos que el índice `/informes` enseña: los mismos que las cuadrículas abren. */

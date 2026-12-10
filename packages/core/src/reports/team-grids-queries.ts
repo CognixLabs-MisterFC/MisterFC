@@ -328,3 +328,30 @@ export async function listReportTeamsFromClient(
     .map((t) => ({ id: t.id, name: t.name, season: t.season }))
     .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
 }
+
+/**
+ * Quién mira una cuadrícula cuando la petición llega con el token de la app
+ * nativa, que no tiene club activo: el club sale del EQUIPO y el rol, de la
+ * membresía viva del usuario en ese club. null → no ve el equipo o no es de ese
+ * club (la ruta responde 404). Lo demás lo decide el scope, igual que en la web.
+ */
+export async function resolveTeamReportViewerFromClient(
+  supabase: DbClient,
+  params: { teamId: string; userId: string },
+): Promise<{ clubId: string; role: Role } | null> {
+  const { data: team } = await supabase
+    .from('teams')
+    .select('club_id')
+    .eq('id', params.teamId)
+    .maybeSingle();
+  if (!team) return null;
+  const { data: membership } = await supabase
+    .from('memberships')
+    .select('role')
+    .eq('profile_id', params.userId)
+    .eq('club_id', team.club_id)
+    .is('left_at', null)
+    .maybeSingle();
+  if (!membership) return null;
+  return { clubId: team.club_id, role: membership.role as Role };
+}
