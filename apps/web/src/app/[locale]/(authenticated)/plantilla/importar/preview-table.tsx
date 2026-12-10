@@ -187,7 +187,7 @@ function RowItem({
           )}
           {teams.map((tm) => (
             <option key={tm.id} value={tm.name}>
-              {tm.category_name} · {tm.name}
+              {tm.name}
             </option>
           ))}
         </select>
