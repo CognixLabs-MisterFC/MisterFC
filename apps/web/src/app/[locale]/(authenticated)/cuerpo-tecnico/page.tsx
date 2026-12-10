@@ -94,6 +94,9 @@ export default async function CuerpoTecnicoPage({ params, searchParams }: Props)
     categoryIds,
   });
 
+  // Columna de email de entrada: solo si este rol la ve y la lectura fue bien.
+  const showLoginEmail = result.loginEmails === 'ok';
+
   const hasFilters =
     search.length > 0 ||
     staffRoles.length > 0 ||
@@ -210,6 +213,14 @@ export default async function CuerpoTecnicoPage({ params, searchParams }: Props)
         />
       </div>
 
+      {/* 10-12-2026 — email de entrada (solo dirección). Si la lectura falla se dice,
+          en vez de pintar una columna vacía que se leería «nadie tiene email». */}
+      {result.loginEmails === 'error' && (
+        <p role="alert" className="text-sm text-destructive">
+          {t('login_email.error')}
+        </p>
+      )}
+
       {result.coaches.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
@@ -241,6 +252,11 @@ export default async function CuerpoTecnicoPage({ params, searchParams }: Props)
                   <TableHead className="hidden md:table-cell">
                     {t('table.club_role')}
                   </TableHead>
+                  {showLoginEmail && (
+                    <TableHead className="hidden md:table-cell">
+                      {t('table.login_email')}
+                    </TableHead>
+                  )}
                   <TableHead>{t('table.teams')}</TableHead>
                   <TableHead className="text-right">
                     {t('table.actions')}
@@ -268,12 +284,34 @@ export default async function CuerpoTecnicoPage({ params, searchParams }: Props)
                           {tClubRole(c.club_role)}
                         </span>
                       </Link>
+                      {showLoginEmail && c.login_email && (
+                        <a
+                          href={`mailto:${c.login_email}`}
+                          className="break-all text-xs text-muted-foreground hover:underline md:hidden"
+                        >
+                          {c.login_email}
+                        </a>
+                      )}
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       <span className="text-sm text-muted-foreground">
                         {tClubRole(c.club_role)}
                       </span>
                     </TableCell>
+                    {showLoginEmail && (
+                      <TableCell className="hidden md:table-cell">
+                        {c.login_email ? (
+                          <a
+                            href={`mailto:${c.login_email}`}
+                            className="break-all text-sm hover:underline"
+                          >
+                            {c.login_email}
+                          </a>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    )}
                     <TableCell>
                       {c.assignments.length === 0 ? (
                         <span className="text-sm text-muted-foreground">

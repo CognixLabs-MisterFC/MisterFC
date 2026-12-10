@@ -86,7 +86,7 @@ export default async function CoachDetailPage({ params }: Props) {
   );
   if (!detail) notFound();
 
-  const { coach, history, movableTargets, canManage, coordinatedTeamIds } =
+  const { coach, history, movableTargets, canManage, coordinatedTeamIds, loginEmails } =
     detail;
 
   // BUG 3 · B-1 — hijos y tutelados de esta persona. Gateado a la DIRECCIÓN del
@@ -249,6 +249,29 @@ export default async function CoachDetailPage({ params }: Props) {
             )}
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
+          {/* 10-12-2026 — email de ENTRADA (auth.users), solo para la dirección del
+              club. Va aparte del contacto que teclea el club, y con su etiqueta. */}
+          {loginEmails === 'ok' && coach.login_email != null && (
+            <div className="flex flex-col gap-0.5 text-sm">
+              <span className="text-xs text-muted-foreground">
+                {t('contact.login_email')}
+              </span>
+              <div className="flex items-center gap-2">
+                <Mail className="size-4 text-muted-foreground" aria-hidden />
+                <a
+                  href={`mailto:${coach.login_email}`}
+                  className="break-all hover:underline"
+                >
+                  {coach.login_email}
+                </a>
+              </div>
+            </div>
+          )}
+          {loginEmails === 'error' && (
+            <p role="alert" className="text-sm text-destructive">
+              {t('login_email.error')}
+            </p>
+          )}
           {coach.phone == null && coach.contact_email == null ? (
             <p className="text-sm text-muted-foreground">
               {t('contact.empty')}

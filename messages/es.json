@@ -2558,12 +2558,16 @@
       "search_label": "Buscar",
       "search_clear": "Limpiar búsqueda"
     },
+    "login_email": {
+      "error": "No se han podido cargar los emails. Recarga la página para volver a intentarlo."
+    },
     "table": {
       "avatar": "Avatar",
       "name": "Nombre",
       "club_role": "Rol de club",
       "teams": "Equipos asignados",
       "no_teams": "Sin equipo",
+      "login_email": "Email",
       "actions": "Acciones"
     },
     "row_actions": {
@@ -2684,7 +2688,8 @@
       "title": "Contacto",
       "empty": "Sin datos de contacto.",
       "phone": "Teléfono",
-      "email": "Email de contacto"
+      "email": "Email de contacto",
+      "login_email": "Email de entrada"
     },
     "edit_contact": {
       "action": "Editar contacto",
