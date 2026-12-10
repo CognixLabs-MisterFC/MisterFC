@@ -84,6 +84,44 @@ export type EventAttendanceData = {
  * Entrenamientos recientes (últimos `rangeDays` días, no futuros) del scope del
  * usuario, con conteo marcados/roster. Réplica de `loadRecentTrainings`.
  */
+/**
+ * «Marcados / plantilla» de cada entreno del listado (PURO).
+ *
+ * Plantilla = jugadores del equipo a la fecha del entreno. Con `onlyPlayerIds`
+ * (cuenta de jugador/familia) los DOS lados se recortan a esos jugadores: desde la
+ * migración 20261132000000 la familia solo lee la asistencia de sus hijos (decisión
+ * de Jose, 10-12-2026), y contar sus marcas contra la plantilla entera daría «1/15»
+ * y pondría como pendientes entrenos con la lista pasada.
+ */
+export function countTrainingMarks(input: {
+  events: readonly { id: string; team_id: string; starts_at: string }[];
+  marks: readonly { event_id: string; player_id: string }[];
+  roster: readonly {
+    team_id: string;
+    player_id: string;
+    joined_at: string;
+    left_at: string | null;
+  }[];
+  onlyPlayerIds: readonly string[] | null;
+}): Map<string, { marked: number; roster: number }> {
+  const keep = (playerId: string) =>
+    input.onlyPlayerIds == null || input.onlyPlayerIds.includes(playerId);
+  const out = new Map<string, { marked: number; roster: number }>();
+  for (const e of input.events) {
+    const eventDate = e.starts_at.slice(0, 10);
+    const roster = input.roster.filter(
+      (r) =>
+        r.team_id === e.team_id &&
+        keep(r.player_id) &&
+        r.joined_at <= eventDate &&
+        (r.left_at == null || r.left_at >= eventDate),
+    ).length;
+    const marked = input.marks.filter((m) => m.event_id === e.id && keep(m.player_id)).length;
+    out.set(e.id, { marked, roster });
+  }
+  return out;
+}
+
 export async function getRecentTrainingsFromClient(
   supabase: DbClient,
   params: {
@@ -175,13 +213,8 @@ export async function getRecentTrainingsFromClient(
 
   const { data: markedRows } = await supabase
     .from('training_attendance')
-    .select('event_id')
+    .select('event_id, player_id')
     .in('event_id', eventIds);
-  const markedCount = new Map<string, number>();
-  for (const r of markedRows ?? []) {
-    const id = r.event_id as string;
-    markedCount.set(id, (markedCount.get(id) ?? 0) + 1);
-  }
 
   const teamIds = Array.from(new Set(events.map((e) => e.team_id)));
   const { data: rosterRows } = await supabase
@@ -196,14 +229,18 @@ export async function getRecentTrainingsFromClient(
   };
   const roster = (rosterRows ?? []).map((r) => r as unknown as RosterRow);
 
+  const counts = countTrainingMarks({
+    events,
+    marks: (markedRows ?? []) as { event_id: string; player_id: string }[],
+    roster,
+    onlyPlayerIds: scope.kind === 'player' ? scope.playerIds : null,
+  });
+
   return events.map((e) => {
-    const eventDate = e.starts_at.slice(0, 10);
-    const rosterCount = roster.filter(
-      (r) =>
-        r.team_id === e.team_id &&
-        r.joined_at <= eventDate &&
-        (r.left_at == null || r.left_at >= eventDate),
-    ).length;
+    const { marked, roster: rosterCount } = counts.get(e.id) ?? {
+      marked: 0,
+      roster: 0,
+    };
     return {
       id: e.id,
       club_id: e.club_id,
@@ -215,7 +252,7 @@ export async function getRecentTrainingsFromClient(
       title: e.title,
       starts_at: e.starts_at,
       ends_at: e.ends_at,
-      marked_count: markedCount.get(e.id) ?? 0,
+      marked_count: marked,
       roster_count: rosterCount,
     };
   });
