@@ -5995,5 +5995,31 @@
       "invalid": "Eixe canvi no encaixa amb este esdeveniment.",
       "generic": "No hem pogut guardar la correcció. Intenta-ho una altra vegada."
     }
+  },
+  "team_grids": {
+    "back": "Tornar a l'equip",
+    "export_pdf": "Exportar PDF",
+    "range_from": "Des de",
+    "range_to": "Fins a",
+    "range_apply": "Aplicar",
+    "range_label": "Del {from} al {to}",
+    "col_dorsal": "#",
+    "col_player": "Jugador",
+    "col_total": "Total",
+    "no_players": "No hi ha jugadors per mostrar en estes dates.",
+    "attendance": {
+      "title": "Assistència als entrenaments",
+      "empty": "No hi ha entrenaments en estes dates.",
+      "legend": "✓ hi va anar · ✗ no hi va anar · buit: sense llista eixe dia o fora de l'equip. Total: entrenaments als quals va anar / entrenaments amb llista.",
+      "attended": "Hi va anar",
+      "missed": "No hi va anar",
+      "file": "assistencia"
+    },
+    "minutes": {
+      "title": "Minuts jugats",
+      "empty": "No hi ha partits tancats en estes dates.",
+      "legend": "Minuts de cada partit tancat · 0: convocat sense jugar · —: no convocat · buit: fora de l'equip. Total: minuts jugats.",
+      "file": "minuts"
+    }
   }
 }

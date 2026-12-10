@@ -5995,5 +5995,31 @@
       "invalid": "Ese cambio no encaja con este evento.",
       "generic": "No hemos podido guardar la corrección. Inténtalo otra vez."
     }
+  },
+  "team_grids": {
+    "back": "Volver al equipo",
+    "export_pdf": "Exportar PDF",
+    "range_from": "Desde",
+    "range_to": "Hasta",
+    "range_apply": "Aplicar",
+    "range_label": "Del {from} al {to}",
+    "col_dorsal": "#",
+    "col_player": "Jugador",
+    "col_total": "Total",
+    "no_players": "No hay jugadores que mostrar en estas fechas.",
+    "attendance": {
+      "title": "Asistencia a entrenamientos",
+      "empty": "No hay entrenamientos en estas fechas.",
+      "legend": "✓ fue · ✗ no fue · vacío: sin lista ese día o fuera del equipo. Total: entrenos a los que fue / entrenos con lista.",
+      "attended": "Fue",
+      "missed": "No fue",
+      "file": "asistencia"
+    },
+    "minutes": {
+      "title": "Minutos jugados",
+      "empty": "No hay partidos cerrados en estas fechas.",
+      "legend": "Minutos de cada partido cerrado · 0: convocado sin jugar · —: no convocado · vacío: fuera del equipo. Total: minutos jugados.",
+      "file": "minutos"
+    }
   }
 }
