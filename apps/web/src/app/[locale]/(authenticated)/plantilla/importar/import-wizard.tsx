@@ -249,7 +249,7 @@ export function ImportWizard({
                     <SelectItem value="none">{t('team.none')}</SelectItem>
                     {teams.map((tm) => (
                       <SelectItem key={tm.id} value={tm.id}>
-                        {tm.category_name} · {tm.name}
+                        {tm.name}
                       </SelectItem>
                     ))}
                   </SelectContent>
