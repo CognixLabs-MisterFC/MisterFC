@@ -70,6 +70,7 @@ export default async function TeamDetailPage({ params }: Props) {
   const t = await getTranslations('equipo_detalle');
   const tStaff = await getTranslations('staff');
   const tCat = await getTranslations('jugadores');
+  const tGrids = await getTranslations('team_grids');
 
   // W-3 — quién puede añadir staff A ESTE EQUIPO.
   //
@@ -192,6 +193,17 @@ export default async function TeamDetailPage({ params }: Props) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* Cuadrículas de asistencia y minutos: quién ve qué filas lo decide core. */}
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/equipos/${teamId}/informes/asistencia`}>
+              <span>{tGrids('attendance.title')}</span>
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/equipos/${teamId}/informes/minutos`}>
+              <span>{tGrids('minutes.title')}</span>
+            </Link>
+          </Button>
           {STAFF_ROLES.includes(ctx.activeClub.role) && (
             <Button asChild variant="outline" size="sm">
               <Link href={`/equipos/${teamId}/informes`}>

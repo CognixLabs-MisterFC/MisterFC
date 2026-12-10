@@ -21,6 +21,7 @@ import type { Database } from '../supabase/types';
 import type { Role } from '../auth/current-user';
 import type { AttendanceCode } from '../schemas/attendance';
 import { resolveAttendanceScopeFromClient } from '../attendance/scope';
+import { getActiveSeasonLabelFromClient } from '../season/active-season';
 import { MANAGEABLE_MATCH_TYPES } from '../events/types';
 import { callupEventIdFor } from '../events/aggregation';
 import { fromZonedFields } from '../events/tz';
@@ -286,4 +287,45 @@ export async function getTeamMinutesGridFromClient(
       discarded,
     }),
   };
+}
+
+/**
+ * Equipos con informe para el índice `/informes`. Sale del MISMO scope que deja
+ * abrir las cuadrículas, para que el índice no enseñe un equipo que luego no abre:
+ *  - `all` → los equipos del club en la temporada activa.
+ *  - `restricted` → los suyos (el scope ya es de la temporada activa).
+ *  - `player` → los equipos en los que están ahora sus jugadores, en la temporada
+ *    activa.
+ *  - `none` → ninguno.
+ * Por nombre.
+ */
+export async function listReportTeamsFromClient(
+  supabase: DbClient,
+  params: { clubId: string; role: Role; userId: string | null },
+): Promise<TeamGridHeader[]> {
+  const scope = await resolveAttendanceScopeFromClient(supabase, params);
+  if (scope.kind === 'none') return [];
+
+  let teamIds: string[] | null = null;
+  if (scope.kind === 'restricted') teamIds = scope.teamIds;
+  if (scope.kind === 'player') {
+    if (scope.playerIds.length === 0) return [];
+    const { data } = await supabase
+      .from('team_members')
+      .select('team_id')
+      .in('player_id', scope.playerIds)
+      .is('left_at', null);
+    teamIds = [...new Set((data ?? []).map((r) => r.team_id))];
+  }
+  if (teamIds && teamIds.length === 0) return [];
+
+  let q = supabase.from('teams').select('id, name, season').eq('club_id', params.clubId);
+  if (teamIds) q = q.in('id', teamIds);
+  if (scope.kind !== 'restricted') {
+    q = q.eq('season', await getActiveSeasonLabelFromClient(supabase, params.clubId));
+  }
+  const { data } = await q;
+  return (data ?? [])
+    .map((t) => ({ id: t.id, name: t.name, season: t.season }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
 }
