@@ -195,12 +195,12 @@ export default async function TeamDetailPage({ params }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           {/* Cuadrículas de asistencia y minutos: quién ve qué filas lo decide core. */}
           <Button asChild variant="outline" size="sm">
-            <Link href={`/equipos/${teamId}/informes/asistencia`}>
+            <Link href={`/informes/asistencia?equipo=${teamId}`}>
               <span>{tGrids('attendance.title')}</span>
             </Link>
           </Button>
           <Button asChild variant="outline" size="sm">
-            <Link href={`/equipos/${teamId}/informes/minutos`}>
+            <Link href={`/informes/minutos?equipo=${teamId}`}>
               <span>{tGrids('minutes.title')}</span>
             </Link>
           </Button>

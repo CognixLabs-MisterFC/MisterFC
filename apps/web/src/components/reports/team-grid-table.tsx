@@ -6,8 +6,10 @@
 
 import type { ReactNode } from 'react';
 import { formatPlayerName } from '@misterfc/core';
+import { Link } from '@/i18n/navigation';
 
-export type TeamGridTableColumn = { key: string; label: string; title?: string };
+/** `href`: la cabecera enlaza (en la temporada, cada mes abre su detalle por días). */
+export type TeamGridTableColumn = { key: string; label: string; title?: string; href?: string };
 export type TeamGridTableRow = {
   key: string;
   dorsal: number | null;
@@ -37,7 +39,13 @@ export function TeamGridTable({ headers, columns, rows }: Props) {
                 className="px-2 py-2 text-center font-medium tabular-nums"
                 title={c.title}
               >
-                {c.label}
+                {c.href ? (
+                  <Link href={c.href} className="underline-offset-2 hover:underline">
+                    {c.label}
+                  </Link>
+                ) : (
+                  c.label
+                )}
               </th>
             ))}
           </tr>

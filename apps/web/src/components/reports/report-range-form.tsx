@@ -12,11 +12,16 @@ type Props = {
   from: string;
   to: string;
   labels: { from: string; to: string; apply: string };
+  /** Campos de la URL que el envío conserva (el equipo y el modo «fechas»). */
+  hidden?: Record<string, string>;
 };
 
-export function ReportRangeForm({ from, to, labels }: Props) {
+export function ReportRangeForm({ from, to, labels, hidden = {} }: Props) {
   return (
     <form method="get" className="flex flex-wrap items-end gap-3">
+      {Object.entries(hidden).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       <div className="flex flex-col gap-1">
         <Label htmlFor="report-range-desde">{labels.from}</Label>
         <Input

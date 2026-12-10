@@ -5999,12 +5999,18 @@
     }
   },
   "team_grids": {
-    "back": "Tornar a l'equip",
+    "back_reports": "Tornar a informes",
+    "team_label": "Equip",
     "export_pdf": "Exportar PDF",
     "range_from": "Des de",
     "range_to": "Fins a",
     "range_apply": "Aplicar",
     "range_label": "Del {from} al {to}",
+    "range_season": "Temporada",
+    "range_month": "Mes",
+    "range_dates": "Dates",
+    "prev_month": "Mes anterior",
+    "next_month": "Mes següent",
     "col_dorsal": "#",
     "col_player": "Jugador",
     "col_total": "Total",
@@ -6013,6 +6019,7 @@
       "title": "Assistència als entrenaments",
       "empty": "No hi ha entrenaments en estes dates.",
       "legend": "✓ hi va anar · ✗ no hi va anar · buit: sense llista eixe dia o fora de l'equip. Total: entrenaments als quals va anar / entrenaments amb llista.",
+      "legend_season": "Cada mes: entrenaments als quals va anar / entrenaments amb llista. Buit: sense llista eixe mes o fora de l'equip. Polsa un mes per a veure els seus dies.",
       "attended": "Hi va anar",
       "missed": "No hi va anar",
       "file": "assistencia"
@@ -6021,6 +6028,7 @@
       "title": "Minuts jugats",
       "empty": "No hi ha partits tancats en estes dates.",
       "legend": "Minuts de cada partit tancat · 0: convocat sense jugar · —: no convocat · buit: fora de l'equip. Total: minuts jugats.",
+      "legend_season": "Minuts de cada mes · 0: convocat sense jugar · —: no convocat · buit: fora de l'equip tot el mes. Polsa un mes per a veure els seus partits.",
       "file": "minuts"
     }
   },

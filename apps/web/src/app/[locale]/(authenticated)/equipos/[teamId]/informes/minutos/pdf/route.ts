@@ -1,26 +1,45 @@
 /**
  * PDF del informe de MINUTOS por equipo (cuadrícula), con el MISMO rango que la
- * página (`?desde=&hasta=`, leído con `reportRangeFromSearch`). Sesión de la web
+ * página (temporada, mes o fechas, leído con `reportViewFromSearch`). La temporada
+ * sale por meses, como en pantalla (decisión de Jose, 10-12-2026). Sesión de la web
  * (cookie) o token de la app (bearer, como «Mi informe»), y el mismo recorte que la
  * página: core decide quién ve qué; null → 404. Celdas con el MISMO
  * texto que la página (`minutesCellText`): «0», «—» y vacía no se confunden.
  */
 
 import { getTranslations } from 'next-intl/server';
-import { formatPlayerName, minutesCellText } from '@misterfc/core';
+import {
+  formatPlayerName,
+  minutesByMonth,
+  minutesCellText,
+  type MinutesCell,
+  type MinutesGridRow,
+} from '@misterfc/core';
 import { clubLogoDataUrl } from '@/lib/pdf/club-logo-data';
 import { pdfResponse, slugForFile } from '@/lib/pdf/shared';
-import { TeamGridPdfDocument } from '@/lib/pdf/team-grid-pdf';
+import { TeamGridPdfDocument, type GridPdfColumn, type GridPdfRow } from '@/lib/pdf/team-grid-pdf';
 import {
   formatGridDate,
   formatRangeDate,
+  formatGridMonth,
   gridViewerFromRequest,
+  loadTeamGridHeader,
   loadTeamMinutesGrid,
-  reportRangeFromSearch,
+  reportViewFromSearch,
 } from '@/lib/team-grids';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+function row(r: MinutesGridRow, cells: MinutesCell[]): GridPdfRow {
+  const { dorsal, firstName, lastName } = r.player;
+  return {
+    key: r.player.playerId,
+    label: `${dorsal != null ? `${dorsal}. ` : ''}${formatPlayerName(firstName, lastName)}`,
+    total: String(r.totalMinutes),
+    cells: cells.map((cell) => ({ kind: 'text' as const, text: minutesCellText(cell) })),
+  };
+}
 
 export async function GET(
   req: Request,
@@ -33,11 +52,14 @@ export async function GET(
   if (viewer === 'unauthorized') return new Response('Unauthorized', { status: 401 });
   if (viewer === 'not_found') return new Response('Not found', { status: 404 });
 
-  const sp = new URL(req.url).searchParams;
-  const range = reportRangeFromSearch({
-    desde: sp.get('desde') ?? undefined,
-    hasta: sp.get('hasta') ?? undefined,
-  });
+  // La temporada es la del equipo: hace falta antes de pedir la cuadrícula.
+  const header = await loadTeamGridHeader(viewer, teamId);
+  if (!header) return new Response('Not found', { status: 404 });
+  const view = reportViewFromSearch(
+    Object.fromEntries(new URL(req.url).searchParams),
+    header.season,
+  );
+  const { range } = view;
   const data = await loadTeamMinutesGrid(viewer, teamId, range);
   if (!data) return new Response('Not found', { status: 404 });
 
@@ -58,6 +80,15 @@ export async function GET(
         ? t('minutes.empty')
         : null;
 
+  // Temporada: una columna por mes (cabe en una página); mes y fechas: por días.
+  const byMonth = view.mode === 'season' ? minutesByMonth(grid) : null;
+  const columns: GridPdfColumn[] = byMonth
+    ? byMonth.months.map((m) => ({ key: m, label: formatGridMonth(m, locale) }))
+    : grid.columns.map((c) => ({ key: c.eventId, label: formatGridDate(c.date, locale) }));
+  const rows: GridPdfRow[] = byMonth
+    ? byMonth.rows.map(({ row: r, cells }) => row(r, cells))
+    : grid.rows.map((r) => row(r, r.cells));
+
   const doc = TeamGridPdfDocument({
     clubName: club?.name ?? 'MisterFC',
     logoDataUrl,
@@ -66,16 +97,11 @@ export async function GET(
       from: formatRangeDate(range.from, locale),
       to: formatRangeDate(range.to, locale),
     })}`,
-    legend: t('minutes.legend'),
+    legend: view.mode === 'season' ? t('minutes.legend_season') : t('minutes.legend'),
     emptyText: empty,
     headers: { player: t('col_player'), total: t('col_total') },
-    columns: grid.columns.map((c) => ({ key: c.eventId, label: formatGridDate(c.date, locale) })),
-    rows: grid.rows.map((r) => ({
-      key: r.player.playerId,
-      label: `${r.player.dorsal != null ? `${r.player.dorsal}. ` : ''}${formatPlayerName(r.player.firstName, r.player.lastName)}`,
-      total: String(r.totalMinutes),
-      cells: r.cells.map((cell) => ({ kind: 'text' as const, text: minutesCellText(cell) })),
-    })),
+    columns,
+    rows,
   });
 
   return pdfResponse(

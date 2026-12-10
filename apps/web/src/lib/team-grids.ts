@@ -7,15 +7,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   createSupabaseServerClient,
+  dayBucketMadrid,
   getTeamAttendanceGridFromClient,
+  getTeamGridHeaderFromClient,
   getTeamMinutesGridFromClient,
   listReportTeamsFromClient,
-  resolveReportRange,
+  resolveReportView,
   resolveTeamReportViewerFromClient,
   type Database,
   type ReportRange,
-  type ReportRangeSearchParams,
+  type ReportView,
+  type ReportViewSearchParams,
   type Role,
+  type TeamGridHeader,
 } from '@misterfc/core';
 import { createCookieAdapter } from '@/lib/supabase-cookies';
 import type { ShellContext } from '@/lib/auth-shell';
@@ -94,12 +98,89 @@ export async function loadReportTeams(ctx: ShellContext) {
   });
 }
 
+/** Nombre y temporada del equipo (para resolver «temporada»); no decide si se ve. */
+export async function loadTeamGridHeader(viewer: GridViewer, teamId: string) {
+  return getTeamGridHeaderFromClient(viewer.supabase, { clubId: viewer.clubId, teamId });
+}
+
 /**
- * El rango del informe a partir de la URL (`?desde=&hasta=`), con «hoy» de ahora.
- * Lo llaman la página y la ruta del PDF: los dos ven el mismo rango.
+ * El rango del informe a partir de la URL (temporada, mes o fechas), con «hoy» de
+ * ahora y la temporada del EQUIPO. Lo llaman la página y la ruta del PDF: los dos
+ * ven el mismo rango.
  */
-export function reportRangeFromSearch(sp: ReportRangeSearchParams): ReportRange {
-  return resolveReportRange(sp, Date.now());
+export function reportViewFromSearch(sp: ReportViewSearchParams, season: string): ReportView {
+  return resolveReportView(sp, Date.now(), season);
+}
+
+export type GridKind = 'asistencia' | 'minutos';
+
+/**
+ * Pantalla de un informe en cuadrícula (`/informes/asistencia|minutos`): los equipos
+ * del selector y el que se mira (`?equipo=`, o el primero de la lista), con su rango.
+ * Un `?equipo=` fuera de la lista (p. ej. de otra temporada) se intenta igual: lo que
+ * decide si se ve es la cuadrícula, y si no, 404.
+ */
+export async function loadGridScreen(
+  ctx: ShellContext,
+  sp: ReportViewSearchParams & { equipo?: string | string[] },
+): Promise<
+  | { kind: 'no_teams' }
+  | { kind: 'not_found' }
+  | {
+      kind: 'ok';
+      viewer: GridViewer;
+      teams: TeamGridHeader[];
+      team: TeamGridHeader;
+      view: ReportView;
+    }
+> {
+  const viewer = await gridViewerFromShell(ctx);
+  const teams = await loadReportTeams(ctx);
+  const wanted = Array.isArray(sp.equipo) ? sp.equipo[0] : sp.equipo;
+  let team = wanted ? teams.find((t) => t.id === wanted) : teams[0];
+  if (!team && wanted) {
+    const header = await loadTeamGridHeader(viewer, wanted);
+    if (!header) return { kind: 'not_found' };
+    team = header;
+  }
+  if (!team) return { kind: 'no_teams' };
+  const selected = team;
+  const options = teams.some((t) => t.id === selected.id) ? teams : [...teams, selected];
+  return {
+    kind: 'ok',
+    viewer,
+    teams: options,
+    team: selected,
+    view: reportViewFromSearch(sp, selected.season),
+  };
+}
+
+/** Mes de hoy en Madrid, 'YYYY-MM': el selector de mes no pasa de aquí. */
+export function currentReportMonth(): string {
+  return dayBucketMadrid(new Date()).slice(0, 7);
+}
+
+/** Enlace a la pantalla de un informe, con su equipo y la query del rango. */
+export function gridReportHref(kind: GridKind, teamId: string, viewQuery: string): string {
+  return `/informes/${kind}?${new URLSearchParams({ equipo: teamId }).toString()}&${viewQuery}`;
+}
+
+/** Mes 'YYYY-MM' corto («sept 26»), para la cabecera de la columna. */
+export function formatGridMonth(month: string, locale: string): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    month: 'short',
+    year: '2-digit',
+    timeZone: 'UTC',
+  }).format(new Date(`${month}-01T00:00:00Z`));
+}
+
+/** Mes 'YYYY-MM' largo («diciembre de 2026»), para el selector de mes. */
+export function formatLongMonth(month: string, locale: string): string {
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${month}-01T00:00:00Z`));
 }
 
 /** Fecha civil 'YYYY-MM-DD' corta (día y mes) en el idioma del usuario. */

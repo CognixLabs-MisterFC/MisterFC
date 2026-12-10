@@ -101,6 +101,17 @@ async function loadTeam(
   return data ? { id: data.id, name: data.name, season: data.season } : null;
 }
 
+/**
+ * Nombre y temporada de un equipo del club, para saber de qué temporada es antes de
+ * pedir su cuadrícula. NO decide si se ve: eso lo hace la cuadrícula (null → 404).
+ */
+export async function getTeamGridHeaderFromClient(
+  supabase: DbClient,
+  params: { clubId: string; teamId: string },
+): Promise<TeamGridHeader | null> {
+  return loadTeam(supabase, params.clubId, params.teamId);
+}
+
 /** Plantilla que pasó por el equipo en algún momento del rango. */
 async function loadRoster(
   supabase: DbClient,
