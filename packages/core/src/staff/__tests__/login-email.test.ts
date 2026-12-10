@@ -27,7 +27,12 @@ function cliente(resp: { data: unknown; error: unknown }) {
 describe('email de entrada del cuerpo técnico', () => {
   it('lo ve exactamente la dirección: admin_club y director', () => {
     expect([...STAFF_LOGIN_EMAIL_ROLES].sort()).toEqual(['admin_club', 'director']);
-    for (const r of ['coordinador', 'entrenador_principal', 'entrenador_ayudante', 'jugador'] as Role[]) {
+    for (const r of [
+      'coordinador',
+      'entrenador_principal',
+      'entrenador_ayudante',
+      'jugador',
+    ] as Role[]) {
       expect(canSeeStaffLoginEmails(r)).toBe(false);
     }
   });
@@ -41,7 +46,9 @@ describe('email de entrada del cuerpo técnico', () => {
       error: null,
     });
     const r = await getStaffLoginEmailsFromClient(db, 'club-1', 'director');
-    expect(llamadas).toEqual([{ nombre: 'club_staff_login_emails', args: { p_club_id: 'club-1' } }]);
+    expect(llamadas).toEqual([
+      { nombre: 'club_staff_login_emails', args: { p_club_id: 'club-1' } },
+    ]);
     expect(r.kind).toBe('ok');
     if (r.kind !== 'ok') return;
     expect(Object.fromEntries(r.byMembership)).toEqual({ m1: 'uno@club.es', m2: 'dos@club.es' });
@@ -57,7 +64,9 @@ describe('email de entrada del cuerpo técnico', () => {
   it('un fallo de la lectura es ERROR, no un mapa vacío, y se reporta', async () => {
     const errores: unknown[] = [];
     const { db } = cliente({ data: null, error: { message: 'forbidden' } });
-    const r = await getStaffLoginEmailsFromClient(db, 'club-1', 'admin_club', (e) => errores.push(e));
+    const r = await getStaffLoginEmailsFromClient(db, 'club-1', 'admin_club', (e) =>
+      errores.push(e),
+    );
     expect(r).toEqual({ kind: 'error' });
     expect(errores).toHaveLength(1);
   });

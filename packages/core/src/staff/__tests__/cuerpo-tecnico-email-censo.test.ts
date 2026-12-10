@@ -69,7 +69,7 @@ describe('Cuerpo técnico · email de entrada (dirección)', () => {
     // La CELDA de la columna (no la línea de móvil bajo el nombre, ni el `mailto:`):
     // un enlace cuyo TEXTO es el email.
     expect(LISTADO).toMatch(
-      /<TableCell className="hidden md:table-cell">\s*\{c\.login_email \? \(\s*<a[^>]*>\s*\{c\.login_email\}\s*<\/a>/
+      /<TableCell className="hidden md:table-cell">\s*\{c\.login_email \? \(\s*<a[^>]*>\s*\{c\.login_email\}\s*<\/a>/,
     );
   });
 
