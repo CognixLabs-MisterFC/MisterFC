@@ -84,3 +84,14 @@ export type {
   PlayerLinkCandidate,
   PlayerLinkRelation,
 } from './player-links';
+
+/**
+ * 10-12-2026 — el EMAIL DE ENTRADA del cuerpo técnico, solo para la dirección del
+ * club (admin_club/director). Ver `login-email.ts`.
+ */
+export {
+  STAFF_LOGIN_EMAIL_ROLES,
+  canSeeStaffLoginEmails,
+  getStaffLoginEmailsFromClient,
+} from './login-email';
+export type { StaffLoginEmails } from './login-email';

@@ -24,9 +24,12 @@ import {
   createSupabaseServerClient,
   getCurrentUser,
   getMemberPlayerLinksFromClient,
+  getStaffLoginEmailsFromClient,
   type LinkedPlayerRelation,
+  type StaffLoginEmails,
   teamsInActiveSeason,
 } from '@misterfc/core';
+import * as Sentry from '@sentry/nextjs';
 import { createCookieAdapter } from '@/lib/supabase-cookies';
 import { getActiveSeasonLabel } from '@/lib/active-season';
 import type { Role } from '../jugadores/queries';
@@ -65,7 +68,35 @@ export type CoachRow = {
   /** Contacto gestionado por el club (Bug 2 · 2c). NO es el email de login. */
   phone: string | null;
   contact_email: string | null;
+  /**
+   * EMAIL DE ENTRADA (auth.users), solo para la dirección del club (decisión de
+   * Jose, 10-12-2026). `null` = no se ve o no se encontró: el porqué lo dice
+   * `loginEmails` del resultado, no este campo.
+   */
+  login_email: string | null;
 };
+
+/**
+ * Estado de la columna de email de entrada: `hidden` (este rol no la ve), `ok` o
+ * `error` (la lectura falló; en pantalla NO se pinta como «sin email»).
+ */
+export type LoginEmailState = StaffLoginEmails['kind'];
+
+/** Lee los emails de entrada (si el rol los ve) y los pega a cada fila. */
+async function attachLoginEmails(
+  supabase: ReturnType<typeof createSupabaseServerClient>,
+  clubId: string,
+  role: Role,
+  coaches: CoachRow[]
+): Promise<LoginEmailState> {
+  const r = await getStaffLoginEmailsFromClient(supabase, clubId, role, (err) =>
+    Sentry.captureException(err, { tags: { where: 'club_staff_login_emails' } })
+  );
+  if (r.kind === 'ok') {
+    for (const c of coaches) c.login_email = r.byMembership.get(c.membership_id) ?? null;
+  }
+  return r.kind;
+}
 
 export type TeamOption = {
   id: string;
@@ -101,6 +132,8 @@ export type CoachListResult = {
    * el botón "mover" del coordinador SOLO en asignaciones cuyo equipo origen coordina.
    */
   coordinatedTeamIds: string[] | null;
+  /** Columna de email de entrada: ver `LoginEmailState`. */
+  loginEmails: LoginEmailState;
 };
 
 const WRITE_ROLES = ADMIN_ROLES;
@@ -282,6 +315,7 @@ export async function loadCoachList(
       visibleCategories: [],
       canManage: false,
       coordinatedTeamIds,
+      loginEmails: 'hidden',
     };
   }
 
@@ -301,6 +335,7 @@ export async function loadCoachList(
       visibleCategories,
       canManage,
       coordinatedTeamIds,
+      loginEmails: 'hidden',
     };
   }
 
@@ -400,6 +435,7 @@ export async function loadCoachList(
         assignments: [assignment],
         phone: (r.memberships.phone as string | null) ?? null,
         contact_email: (r.memberships.contact_email as string | null) ?? null,
+        login_email: null,
       });
     }
   }
@@ -452,6 +488,7 @@ export async function loadCoachList(
         assignments: [],
         phone: m.phone ?? null,
         contact_email: m.contact_email ?? null,
+        login_email: null,
       });
     }
   }
@@ -497,6 +534,8 @@ export async function loadCoachList(
     c.assignments.sort((a, b) => b.joined_at.localeCompare(a.joined_at));
   }
 
+  const loginEmails = await attachLoginEmails(supabase, clubId, role, coaches);
+
   return {
     coaches,
     total: coaches.length,
@@ -504,6 +543,7 @@ export async function loadCoachList(
     visibleCategories,
     canManage,
     coordinatedTeamIds,
+    loginEmails,
   };
 }
 
@@ -535,6 +575,8 @@ export type CoachDetail = {
    * origen coordina, y el destino del movimiento a esos mismos equipos.
    */
   coordinatedTeamIds: string[] | null;
+  /** Columna de email de entrada: ver `LoginEmailState`. */
+  loginEmails: LoginEmailState;
 };
 
 /**
@@ -649,6 +691,7 @@ export async function loadCoachDetail(
     assignments,
     phone: (m.phone as string | null) ?? null,
     contact_email: (m.contact_email as string | null) ?? null,
+    login_email: null,
   };
 
   // C-2c — Equipos ofrecidos en "Agregar rol": el coordinador solo puede asignar
@@ -665,7 +708,16 @@ export async function loadCoachDetail(
   const coordinatedTeamIds =
     role === 'coordinador' ? await loadCoordinatedTeamIds(clubId) : null;
 
-  return { coach, history, movableTargets, canManage, coordinatedTeamIds };
+  const loginEmails = await attachLoginEmails(supabase, clubId, role, [coach]);
+
+  return {
+    coach,
+    history,
+    movableTargets,
+    canManage,
+    coordinatedTeamIds,
+    loginEmails,
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -2558,12 +2558,16 @@
       "search_label": "Cerca",
       "search_clear": "Netejar cerca"
     },
+    "login_email": {
+      "error": "No s’han pogut carregar els emails. Recarrega la pàgina per a tornar-ho a intentar."
+    },
     "table": {
       "avatar": "Avatar",
       "name": "Nom",
       "club_role": "Rol de club",
       "teams": "Equips assignats",
       "no_teams": "Sense equip",
+      "login_email": "Email",
       "actions": "Accions"
     },
     "row_actions": {
@@ -2684,7 +2688,8 @@
       "title": "Contacte",
       "empty": "Sense dades de contacte.",
       "phone": "Telèfon",
-      "email": "Email de contacte"
+      "email": "Email de contacte",
+      "login_email": "Email d’entrada"
     },
     "edit_contact": {
       "action": "Editar contacte",

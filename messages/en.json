@@ -2558,12 +2558,16 @@
       "search_label": "Search",
       "search_clear": "Clear search"
     },
+    "login_email": {
+      "error": "Couldn’t load the emails. Reload the page to try again."
+    },
     "table": {
       "avatar": "Avatar",
       "name": "Name",
       "club_role": "Club role",
       "teams": "Assigned teams",
       "no_teams": "No team",
+      "login_email": "Email",
       "actions": "Actions"
     },
     "row_actions": {
@@ -2684,7 +2688,8 @@
       "title": "Contact",
       "empty": "No contact details.",
       "phone": "Phone",
-      "email": "Contact email"
+      "email": "Contact email",
+      "login_email": "Sign-in email"
     },
     "edit_contact": {
       "action": "Edit contact",

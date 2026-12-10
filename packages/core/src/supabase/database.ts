@@ -4726,6 +4726,13 @@ export type Database = {
           role: string
         }[]
       }
+      club_staff_login_emails: {
+        Args: { p_club_id: string }
+        Returns: {
+          email: string
+          membership_id: string
+        }[]
+      }
       club_pending_invitation_by_email: {
         Args: { p_club_id: string; p_email: string }
         Returns: {
