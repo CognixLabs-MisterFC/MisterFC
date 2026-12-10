@@ -5,6 +5,7 @@ import {
   STAFF_ROLES,
   COACH_ROLES,
   ALL_CLUB_ROLES,
+  IMPORT_PLAYERS_ROLES,
 } from '../roles';
 
 /**
@@ -65,6 +66,17 @@ describe('familias de rol de club', () => {
   // salga en rojo aquí y no en producción.
   it('STAFF_ROLES + jugador = ALL_CLUB_ROLES (ningún rol se queda fuera)', () => {
     expect([...STAFF_ROLES, 'jugador'].sort()).toEqual([...ALL_CLUB_ROLES].sort());
+  });
+
+  // 10-12-2026 — importar CSV de jugadores: el director entra (se había quedado
+  // fuera de la acción por un olvido), el coordinador no (C-2b).
+  it('IMPORT_PLAYERS_ROLES = cuerpo técnico sin coordinador (con director)', () => {
+    expect([...IMPORT_PLAYERS_ROLES].sort()).toEqual([
+      'admin_club',
+      'director',
+      'entrenador_ayudante',
+      'entrenador_principal',
+    ]);
   });
 
   it('las familias de gestión son subconjuntos coherentes', () => {

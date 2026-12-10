@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import * as Sentry from '@sentry/nextjs';
 import {
+  IMPORT_PLAYERS_ROLES,
   buildTeamNameIndex,
   createSupabaseServerClient,
   hasLinkedFamily,
@@ -72,12 +73,8 @@ export async function importPlayers(
     };
   }
   const role = ctx.activeClub.role;
-  if (
-    role !== 'admin_club' &&
-    role !== 'coordinador' &&
-    role !== 'entrenador_principal' &&
-    role !== 'entrenador_ayudante'
-  ) {
+  // La misma lista que la página: el director importa, el coordinador no (C-2b).
+  if (!IMPORT_PLAYERS_ROLES.includes(role)) {
     return {
       created: 0,
       linked: 0,
@@ -94,8 +91,8 @@ export async function importPlayers(
   const supabase = createSupabaseServerClient(adapter);
 
   // Importar plantilla es DE SERIE para todo el cuerpo técnico desde O2 (se
-  // eliminó el sistema de capabilities). La autoridad final es la RLS de players
-  // (players_insert_staff), que admite a admin/director/coord/principal/ayudante.
+  // eliminó el sistema de capabilities), salvo el coordinador (C-2b). La autoridad
+  // final es la RLS de players (players_insert_staff).
 
   const { rows, team_id } = parsed.data;
 

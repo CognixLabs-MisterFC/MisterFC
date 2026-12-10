@@ -11,6 +11,7 @@ export {
   ADMIN_ROLES,
   MANAGER_ROLES,
   STAFF_ROLES,
+  IMPORT_PLAYERS_ROLES,
   COACH_ROLES,
   ALL_CLUB_ROLES,
 } from './roles';
