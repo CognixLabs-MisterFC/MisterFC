@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { setRequestLocale, getTranslations } from 'next-intl/server';
 import {
-  STAFF_ROLES,
+  IMPORT_PLAYERS_ROLES,
   createSupabaseServerClient,
   hasLinkedFamily,
 } from '@misterfc/core';
@@ -12,18 +12,13 @@ import { ImportWizard } from './import-wizard';
 
 type Props = { params: Promise<{ locale: string }> };
 
-const ROLES_ALLOWED = STAFF_ROLES;
-
 /**
  * Página del wizard de importación masiva (F2.9).
  *
- * Role gate:
- *  - admin_club / coordinador / entrenador_principal / entrenador_ayudante →
- *    siempre (O2: gestionar plantilla es de serie para todo el cuerpo técnico).
- *  - jugador → no.
- *
- * El gate se ejecuta también en la server action (defense in depth) — la RLS
- * de `players` y `team_members` lo confirma a nivel de BD.
+ * Role gate: `IMPORT_PLAYERS_ROLES` de core (admin_club / director /
+ * entrenador_principal / entrenador_ayudante). Fuera: coordinador (C-2b) y
+ * jugador. La server action usa LA MISMA lista (defense in depth) — la RLS de
+ * `players` y `team_members` lo confirma a nivel de BD.
  */
 export default async function ImportPlayersPage({ params }: Props) {
   const { locale } = await params;
@@ -33,17 +28,14 @@ export default async function ImportPlayersPage({ params }: Props) {
   if (!ctx) redirect(`/${locale}/signin`);
 
   const role = ctx.activeClub.role;
-  if (!ROLES_ALLOWED.includes(role)) redirect(`/${locale}`);
-  // C-2b: el coordinador no importa jugadores (estructura). El resto de STAFF_ROLES
-  // (admin/director/principal/ayudante-con-cap) mantiene su acceso.
-  if (role === 'coordinador') redirect(`/${locale}`);
+  if (!IMPORT_PLAYERS_ROLES.includes(role)) redirect(`/${locale}`);
 
   const adapter = await createCookieAdapter();
   const supabase = createSupabaseServerClient(adapter);
 
   // Importar plantilla es DE SERIE para todo el cuerpo técnico desde O2 (se
-  // eliminó el sistema de capabilities). ROLES_ALLOWED ya restringe el acceso y
-  // el coordinador se redirige arriba; el ayudante entra sin configuración.
+  // eliminó el sistema de capabilities). IMPORT_PLAYERS_ROLES ya restringe el
+  // acceso (sin coordinador); el ayudante entra sin configuración.
 
   // Rework A (A5) — los equipos son por temporada. Tanto el selector de lote como
   // la resolución de "equipo por fila" operan sobre la TEMPORADA ACTIVA del club

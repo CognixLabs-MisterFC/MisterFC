@@ -51,6 +51,21 @@ export const STAFF_ROLES: readonly Role[] = [
 ];
 
 /**
+ * Quién IMPORTA jugadores por CSV (`/plantilla/importar`): el cuerpo técnico de
+ * club MENOS el coordinador. El coordinador no importa porque es estructura
+ * (C-2b, decisión de Jose). El director sí: quedó fuera de la acción por un
+ * olvido —la lista era anterior al rol— y no por decisión (10-12-2026).
+ *
+ * La usan LA PÁGINA y LA ACCIÓN del import; las dos tienen que decir lo mismo.
+ * La autoridad final sigue siendo la RLS (`players_insert_staff`,
+ * `team_members_write_staff`), que también admite al coordinador: el corte es
+ * de la app, no de la base.
+ */
+export const IMPORT_PLAYERS_ROLES: readonly Role[] = STAFF_ROLES.filter(
+  (r) => r !== 'coordinador'
+);
+
+/**
  * Entrenadores de EQUIPO (rol de club principal/ayudante). NO incluye director:
  * es la identidad "entreno equipos", no un rol de administración de club. La usan
  * el hub "mis-equipos" y los flujos que preguntan "¿es este user entrenador?".
