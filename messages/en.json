@@ -986,7 +986,7 @@
     "upcoming_banner": "Season {season} in preparation. Adjust the teams (add, remove or rename); players are reassigned in the next step.",
     "open_season_error": {
       "no_active_club": "No active club.",
-      "forbidden": "Only a club admin can open a season.",
+      "forbidden": "Only the club admin or director can open a season.",
       "no_active_season": "There is no active season to base it on.",
       "generic": "We couldn't open the season. Please try again."
     },
@@ -1026,7 +1026,7 @@
       "error": {
         "no_active_club": "No active club.",
         "no_players": "Select at least one player.",
-        "forbidden": "Only a club admin can reassign players.",
+        "forbidden": "Only the club admin or director can reassign players.",
         "dest_team_invalid": "The destination team is not valid.",
         "dest_not_upcoming": "The destination must be a team in the season being prepared.",
         "team_invalid": "The team is not valid.",
@@ -1057,7 +1057,7 @@
         "cutoff_required": "Provide a cut-off date.",
         "cutoff_invalid": "The cut-off date is not valid.",
         "cutoff_too_early": "The cut-off date is earlier than a membership start in the season. Pick a later date.",
-        "forbidden": "Only a club admin can finalize the season.",
+        "forbidden": "Only the club admin or director can finalize the season.",
         "no_active_season": "There is no active season to finalize.",
         "no_upcoming": "There is no season being prepared to activate.",
         "generic": "We couldn't finalize the season. Please try again."

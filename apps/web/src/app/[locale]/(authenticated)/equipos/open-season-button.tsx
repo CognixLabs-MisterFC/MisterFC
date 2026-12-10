@@ -21,7 +21,7 @@ import { openNextSeason } from './actions';
 /**
  * Rework C · C6 — botón "Abrir temporada {label}". Crea/reanuda la temporada
  * upcoming + clona los equipos de la activa (idempotente, server-side) y navega
- * a esa temporada para revisarla. Solo se muestra a admin_club cuando aún no hay
+ * a esa temporada para revisarla. Solo se muestra a admin_club y director cuando aún no hay
  * upcoming.
  *
  * C10 — antes de ejecutar la apertura se pide confirmación en un AlertDialog

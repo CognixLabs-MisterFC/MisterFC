@@ -802,7 +802,7 @@
     "upcoming_banner": "Temporada {season} en preparación. Ajusta los equipos (añade, quita o renombra); los jugadores se reasignan en el siguiente paso.",
     "open_season_error": {
       "no_active_club": "No hay club activo.",
-      "forbidden": "Solo un administrador del club puede abrir una temporada.",
+      "forbidden": "Solo el administrador o el director del club pueden abrir una temporada.",
       "no_active_season": "No hay temporada activa que tomar como base.",
       "generic": "No hemos podido abrir la temporada. Inténtalo de nuevo."
     },
@@ -842,7 +842,7 @@
       "error": {
         "no_active_club": "No hay club activo.",
         "no_players": "Marca al menos un jugador.",
-        "forbidden": "Solo un administrador del club puede reasignar jugadores.",
+        "forbidden": "Solo el administrador o el director del club pueden reasignar jugadores.",
         "dest_team_invalid": "El equipo destino no es válido.",
         "dest_not_upcoming": "El destino debe ser un equipo de la temporada en preparación.",
         "team_invalid": "El equipo no es válido.",
@@ -873,7 +873,7 @@
         "cutoff_required": "Indica una fecha de corte.",
         "cutoff_invalid": "La fecha de corte no es válida.",
         "cutoff_too_early": "La fecha de corte es anterior a alguna alta de la temporada. Elige una fecha posterior.",
-        "forbidden": "Solo un administrador del club puede finalizar la temporada.",
+        "forbidden": "Solo el administrador o el director del club pueden finalizar la temporada.",
         "no_active_season": "No hay temporada activa que finalizar.",
         "no_upcoming": "No hay temporada en preparación que activar.",
         "generic": "No hemos podido finalizar la temporada. Inténtalo de nuevo."

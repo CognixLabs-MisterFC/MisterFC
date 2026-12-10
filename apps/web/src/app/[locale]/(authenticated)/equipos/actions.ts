@@ -207,7 +207,7 @@ export type OpenSeasonState = {
 /**
  * Abre (o reanuda) la temporada `upcoming` del club y clona la estructura de
  * equipos de la activa hacia ella. Delega en la función SQL `open_next_season`
- * (SECURITY DEFINER, idempotente, solo admin_club, no destructiva). Devuelve el
+ * (SECURITY DEFINER, idempotente, admin_club o director, no destructiva). Devuelve el
  * label de la upcoming para que el cliente cambie el filtro a esa temporada.
  */
 export async function openNextSeason(): Promise<OpenSeasonState> {
@@ -252,8 +252,8 @@ const UUID_RE =
 /**
  * Coloca un checklist de jugadores en un equipo de la temporada `upcoming`,
  * abriendo su membresía activa SIN cerrar ni tocar las de la temporada activa.
- * Delega en la función SQL `place_players_in_upcoming` (SECURITY DEFINER, solo
- * admin_club, solo equipos upcoming, idempotente, solo INSERT). Devuelve cuántos
+ * Delega en la función SQL `place_players_in_upcoming` (SECURITY DEFINER,
+ * admin_club o director, solo equipos upcoming, idempotente, solo INSERT). Devuelve cuántos
  * jugadores se colocaron de verdad (los ya colocados se saltan).
  */
 export async function placePlayersInUpcoming(
@@ -310,7 +310,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  * Finaliza el rollover atómicamente: cierra las membresías abiertas de la
  * temporada activa a `cutoff`, marca la activa `finalized` y la upcoming
  * `active`. Delega en la función SQL `finalize_active_season` (SECURITY DEFINER,
- * solo admin_club, exige una upcoming). Devuelve el label de la nueva activa.
+ * admin_club o director, exige una upcoming). Devuelve el label de la nueva activa.
  */
 export async function finalizeSeason(
   cutoff: string,
@@ -360,7 +360,7 @@ export type UnplacePlayerState = {
 /**
  * Deshace una colocación de C7: quita la membresía abierta del jugador en un
  * equipo de la temporada `upcoming` (DELETE, sin histórico). Delega en la función
- * SQL `unplace_player_from_upcoming` (SECURITY DEFINER, solo admin_club, SOLO
+ * SQL `unplace_player_from_upcoming` (SECURITY DEFINER, admin_club o director, SOLO
  * equipos upcoming — jamás active/finalized, idempotente).
  */
 export async function unplacePlayerFromUpcoming(

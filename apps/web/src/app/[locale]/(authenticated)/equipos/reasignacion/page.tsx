@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { setRequestLocale, getTranslations } from 'next-intl/server';
 import { ArrowLeft, CalendarClock, Users } from 'lucide-react';
 import {
+  SEASON_ROLLOVER_ROLES,
   createSupabaseServerClient,
   formatPlayerName,
   categoryKindOrdinal,
@@ -47,8 +48,8 @@ export default async function ReasignacionPage({ params }: Props) {
 
   const ctx = await loadShellContext();
   if (!ctx) redirect(`/${locale}/signin`);
-  // Solo admin_club: la colocación en bloque es una operación de rollover.
-  if (ctx.activeClub.role !== 'admin_club') redirect(`/${locale}/equipos`);
+  // admin_club y director: la colocación en bloque es una operación de rollover.
+  if (!SEASON_ROLLOVER_ROLES.includes(ctx.activeClub.role)) redirect(`/${locale}/equipos`);
 
   const t = await getTranslations('equipos');
   const clubId = ctx.activeClub.club.id;

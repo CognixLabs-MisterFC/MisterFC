@@ -17,7 +17,7 @@ type Props = {
 };
 
 /**
- * Rework C · C8 — confirma la finalización del rollover. El admin ajusta la fecha
+ * Rework C · C8 — confirma la finalización del rollover. La dirección ajusta la fecha
  * de corte (default = límite de temporada) y confirma; ejecuta `finalizeSeason`
  * (atómico) y, al terminar, navega a /equipos con la nueva temporada activa.
  */

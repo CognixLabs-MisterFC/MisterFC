@@ -986,7 +986,7 @@
     "upcoming_banner": "Temporada {season} en preparació. Ajusta els equips (afig, lleva o reanomena); els jugadors es reassignen en el pas següent.",
     "open_season_error": {
       "no_active_club": "No hi ha club actiu.",
-      "forbidden": "Només un administrador del club pot obrir una temporada.",
+      "forbidden": "Només l’administrador o el director del club poden obrir una temporada.",
       "no_active_season": "No hi ha temporada activa com a base.",
       "generic": "No hem pogut obrir la temporada. Torna-ho a provar."
     },
@@ -1026,7 +1026,7 @@
       "error": {
         "no_active_club": "No hi ha club actiu.",
         "no_players": "Marca almenys un jugador.",
-        "forbidden": "Només un administrador del club pot reassignar jugadors.",
+        "forbidden": "Només l’administrador o el director del club poden reassignar jugadors.",
         "dest_team_invalid": "L'equip destí no és vàlid.",
         "dest_not_upcoming": "El destí ha de ser un equip de la temporada en preparació.",
         "team_invalid": "L'equip no és vàlid.",
@@ -1057,7 +1057,7 @@
         "cutoff_required": "Indica una data de tall.",
         "cutoff_invalid": "La data de tall no és vàlida.",
         "cutoff_too_early": "La data de tall és anterior a alguna alta de la temporada. Tria una data posterior.",
-        "forbidden": "Només un administrador del club pot finalitzar la temporada.",
+        "forbidden": "Només l’administrador o el director del club poden finalitzar la temporada.",
         "no_active_season": "No hi ha temporada activa que finalitzar.",
         "no_upcoming": "No hi ha temporada en preparació que activar.",
         "generic": "No hem pogut finalitzar la temporada. Torna-ho a provar."

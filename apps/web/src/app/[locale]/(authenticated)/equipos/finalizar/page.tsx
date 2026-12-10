@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { setRequestLocale, getTranslations } from 'next-intl/server';
 import { ArrowLeft, CalendarClock, TriangleAlert } from 'lucide-react';
 import {
+  SEASON_ROLLOVER_ROLES,
   createSupabaseServerClient,
   formatPlayerName,
   seasonEndDate,
@@ -30,7 +31,7 @@ export default async function FinalizarPage({ params }: Props) {
 
   const ctx = await loadShellContext();
   if (!ctx) redirect(`/${locale}/signin`);
-  if (ctx.activeClub.role !== 'admin_club') redirect(`/${locale}/equipos`);
+  if (!SEASON_ROLLOVER_ROLES.includes(ctx.activeClub.role)) redirect(`/${locale}/equipos`);
 
   const t = await getTranslations('equipos');
   const clubId = ctx.activeClub.club.id;

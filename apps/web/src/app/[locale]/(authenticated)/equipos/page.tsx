@@ -3,6 +3,7 @@ import { setRequestLocale, getTranslations } from 'next-intl/server';
 import { Shield, FolderCog, Users, CalendarCheck } from 'lucide-react';
 import {
   ADMIN_ROLES,
+  SEASON_ROLLOVER_ROLES,
   TEAM_FORMATS,
   categoryKindOrdinal,
   createSupabaseServerClient,
@@ -110,7 +111,8 @@ export default async function EquiposPage({ params, searchParams }: Props) {
   }
   const seasons = [...seasonSet].sort((a, b) => b.localeCompare(a));
 
-  const isAdmin = ctx.activeClub.role === 'admin_club';
+  // Cambio de temporada (abrir, reasignar, finalizar): admin_club y director.
+  const canRollover = SEASON_ROLLOVER_ROLES.includes(ctx.activeClub.role);
 
   const activeSeason =
     seasonParam && SEASON_RE.test(seasonParam) && seasonSet.has(seasonParam)
@@ -152,12 +154,12 @@ export default async function EquiposPage({ params, searchParams }: Props) {
               <span>{t('manage_templates')}</span>
             </Link>
           </Button>
-          {/* C6: abrir temporada nueva (admin, solo si aún no hay upcoming). */}
-          {isAdmin && !clubUpcomingSeason && (
+          {/* C6: abrir temporada nueva (admin o director, solo si aún no hay upcoming). */}
+          {canRollover && !clubUpcomingSeason && (
             <OpenSeasonButton nextLabel={nextSeasonLabel(clubActiveSeason)} />
           )}
-          {/* C8: finalizar el rollover (admin, solo si hay upcoming abierta). */}
-          {isAdmin && clubUpcomingSeason && (
+          {/* C8: finalizar el rollover (admin o director, solo si hay upcoming abierta). */}
+          {canRollover && clubUpcomingSeason && (
             <Button asChild variant="outline" size="sm">
               <Link href="/equipos/finalizar">
                 <CalendarCheck className="size-4" aria-hidden />
@@ -181,7 +183,7 @@ export default async function EquiposPage({ params, searchParams }: Props) {
       {viewingUpcoming && (
         <div className="flex flex-col gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-300 sm:flex-row sm:items-center sm:justify-between">
           <span role="status">{t('upcoming_banner', { season: activeSeason })}</span>
-          {isAdmin && (
+          {canRollover && (
             <Button asChild variant="outline" size="sm">
               <Link href="/equipos/reasignacion">
                 <Users className="size-4" aria-hidden />
