@@ -307,6 +307,9 @@ const STAFF_HIDDEN: MenuDef[] = [
   // entrenador no puede entrar en el área de dirección. href:null o saldría como
   // una pestaña más de la barra.
   { name: 'jugador', labelKey: 'nav.jugadores' },
+  // Bloque de informes — asistencia o minutos de un equipo (?teamId&kind), desde la
+  // ficha del equipo. href:null o saldría como pestaña.
+  { name: 'cuadricula', labelKey: 'nav.equipos' },
 ];
 
 const DIRECTION_MENU: MenuDef[] = [
@@ -343,6 +346,8 @@ const DIRECTION_HIDDEN: MenuDef[] = [
   { name: 'equipo-plantilla', labelKey: 'nav.equipos' },
   { name: 'equipo-cuerpo-tecnico', labelKey: 'nav.equipos' },
   { name: 'equipo-estadisticas', labelKey: 'nav.equipos' },
+  // Bloque de informes — asistencia o minutos del equipo (?teamId&kind).
+  { name: 'cuadricula', labelKey: 'nav.equipos' },
   // D1b-2 — convocatorias del equipo (?teamId) + detalle read-only (?eventId).
   { name: 'convocatorias', labelKey: 'nav.equipos' },
   { name: 'convocatoria', labelKey: 'nav.equipos' },

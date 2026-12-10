@@ -8,8 +8,10 @@ import {
   type Database,
   type AttendanceCell,
   type AttendanceGrid,
+  type AttendanceGridRow,
   type GridColumn,
   type MinutesGrid,
+  type MinutesGridRow,
   type ReportRange,
   type TeamGridHeader,
 } from '@misterfc/core';
@@ -61,15 +63,17 @@ const ATTENDANCE_MARK: Record<Exclude<AttendanceCell, 'not_in_team'>, string> = 
 };
 
 /**
- * La fila del jugador en la cuadrícula de asistencia, como lista por fecha. null =
- * no tiene fila en ese equipo. Las fechas en las que no estaba en el equipo no salen:
- * en la tabla son una celda vacía; en una lista serían una línea que no dice nada.
+ * Una fila de la cuadrícula de asistencia como lista por fecha. Las fechas en las que
+ * no estaba en el equipo no salen: en la tabla son una celda vacía; en una lista
+ * serían una línea que no dice nada. La usan la familia (su hijo) y el staff (cada
+ * jugador del equipo).
  */
-export function childAttendanceList(grid: AttendanceGrid, playerId: string): ChildGridList | null {
-  const row = grid.rows.find((r) => r.player.playerId === playerId);
-  if (!row) return null;
+export function attendanceRowList(
+  columns: readonly GridColumn[],
+  row: AttendanceGridRow,
+): ChildGridList {
   const entries: ChildDayEntry[] = [];
-  grid.columns.forEach((column, i) => {
+  columns.forEach((column, i) => {
     const cell = row.cells[i];
     if (cell === undefined || cell === 'not_in_team') return;
     entries.push({ column, mark: ATTENDANCE_MARK[cell] });
@@ -78,16 +82,26 @@ export function childAttendanceList(grid: AttendanceGrid, playerId: string): Chi
 }
 
 /** Lo mismo con minutos: «0» convocado sin jugar, «—» no convocado (core). */
-export function childMinutesList(grid: MinutesGrid, playerId: string): ChildGridList | null {
-  const row = grid.rows.find((r) => r.player.playerId === playerId);
-  if (!row) return null;
+export function minutesRowList(columns: readonly GridColumn[], row: MinutesGridRow): ChildGridList {
   const entries: ChildDayEntry[] = [];
-  grid.columns.forEach((column, i) => {
+  columns.forEach((column, i) => {
     const cell = row.cells[i];
     if (cell === undefined || cell.kind === 'not_in_team') return;
     entries.push({ column, mark: minutesCellText(cell) });
   });
   return { entries, total: String(row.totalMinutes) };
+}
+
+/** La fila del jugador en la cuadrícula de asistencia. null = no tiene fila ahí. */
+export function childAttendanceList(grid: AttendanceGrid, playerId: string): ChildGridList | null {
+  const row = grid.rows.find((r) => r.player.playerId === playerId);
+  return row ? attendanceRowList(grid.columns, row) : null;
+}
+
+/** La fila del jugador en la cuadrícula de minutos. null = no tiene fila ahí. */
+export function childMinutesList(grid: MinutesGrid, playerId: string): ChildGridList | null {
+  const row = grid.rows.find((r) => r.player.playerId === playerId);
+  return row ? minutesRowList(grid.columns, row) : null;
 }
 
 export type ChildTeamReport = {

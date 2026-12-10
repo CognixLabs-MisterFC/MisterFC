@@ -72,6 +72,11 @@ export function TeamDetailScreen({
 
   const go = (pathname: string) =>
     router.push({ pathname, params: { teamId, name: name ?? '', color: accent } });
+  const grid = (kind: 'asistencia' | 'minutos') =>
+    router.push({
+      pathname: '/staff/cuadricula',
+      params: { teamId, name: name ?? '', color: accent, kind },
+    });
 
   return (
     <View className="flex-1 bg-white">
@@ -82,6 +87,8 @@ export function TeamDetailScreen({
         <View className="flex-row flex-wrap gap-2">
           <Tile icon="📊" label={t('equipo_detalle.stats')} accent={accent} onPress={() => go('/staff/estadisticas-equipo')} />
           <Tile icon="👔" label={t('equipo_detalle.staff')} accent={accent} onPress={() => go('/staff/cuerpo-tecnico-ligero')} />
+          <Tile icon="✅" label={t('team_grids.attendance.title')} accent={accent} onPress={() => grid('asistencia')} />
+          <Tile icon="⏱️" label={t('team_grids.minutes.title')} accent={accent} onPress={() => grid('minutos')} />
         </View>
 
         <Text className="mt-1 text-xs font-semibold uppercase tracking-wide text-zinc-400">

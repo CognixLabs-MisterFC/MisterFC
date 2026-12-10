@@ -32,6 +32,11 @@ export function DireccionEquipoDetalleScreen({
 
   const go = (pathname: string) =>
     router.push({ pathname, params: { teamId, name: name ?? '', color: accent } });
+  const grid = (kind: 'asistencia' | 'minutos') =>
+    router.push({
+      pathname: '/direction/cuadricula',
+      params: { teamId, name: name ?? '', color: accent, kind },
+    });
 
   return (
     <View className="flex-1 bg-white">
@@ -73,6 +78,18 @@ export function DireccionEquipoDetalleScreen({
             label={t('calendario.title')}
             accent={accent}
             onPress={() => go('/direction/equipo-calendario')}
+          />
+          <Tile
+            icon="✅"
+            label={t('team_grids.attendance.title')}
+            accent={accent}
+            onPress={() => grid('asistencia')}
+          />
+          <Tile
+            icon="⏱️"
+            label={t('team_grids.minutes.title')}
+            accent={accent}
+            onPress={() => grid('minutos')}
           />
         </View>
       </ScrollView>
