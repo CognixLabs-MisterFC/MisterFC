@@ -5107,7 +5107,8 @@
     "post_partido": "Post-match",
     "sesion_del_dia": "Today's session",
     "partidos": "Matches",
-    "informes": "Reports"
+    "informes": "Reports",
+    "asistencia_minutos": "Attendance and minutes"
   },
   "child": {
     "none": "You have no children at this club"
@@ -6022,6 +6023,13 @@
       "legend": "Minutes in each closed match · 0: called up, did not play · —: not called up · blank: not in the team. Total: minutes played.",
       "file": "minutes"
     }
+  },
+  "family_grids": {
+    "prev_month": "Previous month",
+    "next_month": "Next month",
+    "none": "No attendance or minutes for this month.",
+    "pdf_attendance": "Attendance PDF",
+    "pdf_minutes": "Minutes PDF"
   },
   "reports_index": {
     "title": "Reports",

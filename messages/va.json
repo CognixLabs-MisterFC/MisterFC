@@ -5107,7 +5107,8 @@
     "post_partido": "Post-partit",
     "sesion_del_dia": "Sessió del dia",
     "partidos": "Partits",
-    "informes": "Informes"
+    "informes": "Informes",
+    "asistencia_minutos": "Assistència i minuts"
   },
   "child": {
     "none": "No tens cap fill en este club"
@@ -6022,6 +6023,13 @@
       "legend": "Minuts de cada partit tancat · 0: convocat sense jugar · —: no convocat · buit: fora de l'equip. Total: minuts jugats.",
       "file": "minuts"
     }
+  },
+  "family_grids": {
+    "prev_month": "Mes anterior",
+    "next_month": "Mes següent",
+    "none": "No hi ha assistència ni minuts d'aquest mes.",
+    "pdf_attendance": "PDF d'assistència",
+    "pdf_minutes": "PDF de minuts"
   },
   "reports_index": {
     "title": "Informes",

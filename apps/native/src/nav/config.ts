@@ -203,6 +203,9 @@ const FAMILY_MENU: MenuDef[] = [
   { name: 'jugadas', labelKey: 'playbook.title' },
   { name: 'mi-ficha', labelKey: 'nav.mi_ficha' },
   { name: 'mi-informe', labelKey: 'nav.mi_informe' },
+  // Bloque de informes — asistencia y minutos del hijo activo viven aquí: en la web
+  // no la ve nadie con el corte de familias encendido (decisión de Jose, 10-12-2026).
+  { name: 'asistencia-minutos', labelKey: 'nav.asistencia_minutos' },
   { name: 'anuncios', labelKey: 'nav.anuncios' },
   { name: 'novedades', labelKey: 'nav.novedades' },
   { name: 'gestion', labelKey: 'nav.gestion' },
