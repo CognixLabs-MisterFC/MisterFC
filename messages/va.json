@@ -3420,7 +3420,7 @@
     "formation": "Formació",
     "no_permission": "No tens permís per editar aquesta alineació.",
     "official": "Oficial",
-    "edit_hint": "Arrossega un jugador a un buit, a un altre (canvi) o a la banqueta.",
+    "edit_hint": "Toca un jugador i després on va, o arrossega'l: a un buit, a un altre (canvi), a la banqueta o a Descartats.",
     "none_yet": "Encara no hi ha alineació per a este partit",
     "offline_write": "Sense connexió: l'alineació és només de lectura.",
     "pick_match": "Obri un partit i toca «Veure alineació»",
@@ -3430,7 +3430,8 @@
     "create_cta": "Crear alineació",
     "create_hint": "Es crearà el Pla A amb els convocats a la banqueta.",
     "create_no_permission": "No tens permís per a crear l'alineació d'este partit.",
-    "create_seed_failed": "L'alineació s'ha creat, però la banqueta ha quedat buida: no hem pogut col·locar els convocats. Obri-la en la web per a completar-la."
+    "create_seed_failed": "L'alineació s'ha creat, però la banqueta ha quedat buida: no hem pogut col·locar els convocats. Obri-la en la web per a completar-la.",
+    "app_tap_selected": "{name}: toca on va (un buit, un altre titular, la banqueta o Descartats). Toca'l una altra vegada per a deixar-lo."
   },
   "formaciones": {
     "title": "Les meues formacions",

@@ -1,5 +1,5 @@
 import { useCallback, useRef, type ReactNode } from 'react';
-import { View, Text, useWindowDimensions } from 'react-native';
+import { Pressable, View, Text, useWindowDimensions } from 'react-native';
 import Svg, { Circle, G, Line, Rect } from 'react-native-svg';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -8,6 +8,7 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import type { Formation, PositionAssignment } from '@misterfc/core';
+import type { TapTarget } from '@/lineup/editor-acciones';
 
 /**
  * O2-8b — Campo de ALINEACIÓN nativo INTERACTIVO (drag por slots). Evoluciona el
@@ -36,7 +37,29 @@ const SLOT_HIT_FACTOR = 0.18; // radio de acierto de slot = 18% del ancho del ca
 
 export type DropTargetLite =
   | { kind: 'field'; slotCode: string }
-  | { kind: 'bench' };
+  | { kind: 'bench' }
+  | { kind: 'discarded' };
+
+/** Ficha de la zona «Descartados» (solo en el editor de la app). */
+export type DiscardedChip = {
+  playerId: string;
+  label: string;
+  dorsal: number | null;
+  note: string | null;
+};
+
+const NOOP_TAP = (_playerId: string): void => {};
+
+/**
+ * Gesto de una ficha: arrastrar y, si el tablero acepta toques (punto 3), tocar. El
+ * arrastre exige 8px de recorrido para que un toque quieto no lo active.
+ */
+function chipGesture(
+  pan: ReturnType<typeof Gesture.Pan>,
+  tap: ReturnType<typeof Gesture.Tap> | null,
+) {
+  return tap ? Gesture.Race(pan, tap) : pan;
+}
 
 type LayoutRect = { x: number; y: number; w: number; h: number };
 type SlotCenter = { code: string; x: number; y: number };
@@ -83,6 +106,7 @@ function DraggableChip({
   onStart,
   onMove,
   onEnd,
+  onTap,
   children,
 }: {
   playerId: string;
@@ -93,6 +117,8 @@ function DraggableChip({
   onStart: (playerId: string) => void;
   onMove: (absX: number, absY: number) => void;
   onEnd: (playerId: string, absX: number, absY: number) => void;
+  /** Toque (punto 3). Sin él, la ficha solo se arrastra. */
+  onTap?: (playerId: string) => void;
   children: ReactNode;
 }) {
   const tx = useSharedValue(0);
@@ -101,8 +127,17 @@ function DraggableChip({
   const lastX = useSharedValue(0);
   const lastY = useSharedValue(0);
 
+  const tapCb = onTap ?? NOOP_TAP;
+  const tap = onTap
+    ? Gesture.Tap()
+        .enabled(editable && !saving)
+        .onEnd(() => {
+          runOnJS(tapCb)(playerId);
+        })
+    : null;
   const pan = Gesture.Pan()
     .enabled(editable && !saving)
+    .minDistance(8)
     .onBegin((e) => {
       active.value = 1;
       lastX.value = e.absoluteX;
@@ -149,7 +184,7 @@ function DraggableChip({
   }));
 
   return (
-    <GestureDetector gesture={pan}>
+    <GestureDetector gesture={chipGesture(pan, tap)}>
       <Animated.View style={[{ position: 'absolute' }, style]}>{children}</Animated.View>
     </GestureDetector>
   );
@@ -159,10 +194,12 @@ function ChipVisual({
   label,
   dorsal,
   color,
+  selected = false,
 }: {
   label: string;
   dorsal: number | null;
   color: string;
+  selected?: boolean;
 }) {
   return (
     <View style={{ width: BOX, alignItems: 'center' }}>
@@ -172,8 +209,8 @@ function ChipVisual({
           height: CHIP,
           borderRadius: CHIP / 2,
           backgroundColor: color,
-          borderWidth: 2,
-          borderColor: '#fff',
+          borderWidth: selected ? 3 : 2,
+          borderColor: selected ? '#fde047' : '#fff',
           alignItems: 'center',
           justifyContent: 'center',
         }}
@@ -216,6 +253,13 @@ export function LineupBoard({
   hoverCode,
   hoverBench,
   onHoverChange,
+  selectedId = null,
+  onTap,
+  discarded = null,
+  discardedTitle = '',
+  discardedEmptyText = '',
+  discardedHint = '',
+  hoverDiscarded = false,
 }: {
   formation: Formation | undefined;
   positions: PositionAssignment[];
@@ -230,7 +274,17 @@ export function LineupBoard({
   onDrop: (playerId: string, target: DropTargetLite) => void;
   hoverCode: string | null;
   hoverBench: boolean;
-  onHoverChange: (h: { code: string | null; bench: boolean }) => void;
+  onHoverChange: (h: { code: string | null; bench: boolean; discarded?: boolean }) => void;
+  /** Jugador seleccionado por toque (punto 3); se resalta. */
+  selectedId?: string | null;
+  /** Toques del editor (punto 3). Sin él, el tablero solo se arrastra (lectura, directo). */
+  onTap?: (t: TapTarget) => void;
+  /** Zona «Descartados» (punto 4). null = no hay zona (lectura, partido de torneo). */
+  discarded?: DiscardedChip[] | null;
+  discardedTitle?: string;
+  discardedEmptyText?: string;
+  discardedHint?: string;
+  hoverDiscarded?: boolean;
 }) {
   const { width: winW } = useWindowDimensions();
   const width = Math.min(winW - 32, 420);
@@ -238,6 +292,8 @@ export function LineupBoard({
 
   const fieldRef = useRef<View>(null);
   const benchRef = useRef<View>(null);
+  const discardedRef = useRef<View>(null);
+  const discardedRectRef = useRef<LayoutRect | null>(null);
   const fieldRectRef = useRef<LayoutRect | null>(null);
   const benchRectRef = useRef<LayoutRect | null>(null);
   const slotCentersRef = useRef<SlotCenter[]>([]);
@@ -256,6 +312,9 @@ export function LineupBoard({
     benchRef.current?.measureInWindow((x, y, w, h) => {
       benchRectRef.current = { x, y, w, h };
     });
+    discardedRef.current?.measureInWindow((x, y, w, h) => {
+      discardedRectRef.current = { x, y, w, h };
+    });
   }, [formation]);
 
   const resolveTarget = useCallback(
@@ -263,6 +322,10 @@ export function LineupBoard({
       const b = benchRectRef.current;
       if (b && absX >= b.x && absX <= b.x + b.w && absY >= b.y && absY <= b.y + b.h) {
         return { kind: 'bench' };
+      }
+      const d = discarded ? discardedRectRef.current : null;
+      if (d && absX >= d.x && absX <= d.x + d.w && absY >= d.y && absY <= d.y + d.h) {
+        return { kind: 'discarded' };
       }
       const centers = slotCentersRef.current;
       const fw = fieldRectRef.current?.w ?? width;
@@ -280,7 +343,7 @@ export function LineupBoard({
       }
       return null;
     },
-    [width],
+    [width, discarded],
   );
 
   const onStart = useCallback(() => measure(), [measure]);
@@ -290,6 +353,7 @@ export function LineupBoard({
       onHoverChange({
         code: t?.kind === 'field' ? t.slotCode : null,
         bench: t?.kind === 'bench',
+        discarded: t?.kind === 'discarded',
       });
     },
     [resolveTarget, onHoverChange],
@@ -297,10 +361,24 @@ export function LineupBoard({
   const onEnd = useCallback(
     (playerId: string, absX: number, absY: number) => {
       const t = resolveTarget(absX, absY);
-      onHoverChange({ code: null, bench: false });
+      onHoverChange({ code: null, bench: false, discarded: false });
       if (t) onDrop(playerId, t);
     },
     [resolveTarget, onHoverChange, onDrop],
+  );
+
+  // Toques (punto 3): solo si el llamador los acepta y se puede editar.
+  const tappable = !!onTap && editable;
+  const tapPlayer = useCallback(
+    (playerId: string) => {
+      const p = positions.find((x) => x.playerId === playerId);
+      onTap?.({
+        kind: 'player',
+        playerId,
+        slotCode: p?.location === 'field' ? (p.positionCode ?? null) : null,
+      });
+    },
+    [onTap, positions],
   );
 
   // ── Reparto de fichas en campo (por slot) vs slots vacíos ────────────────────
@@ -387,10 +465,12 @@ export function LineupBoard({
 
         {/* Slots vacíos: destino del drag; resaltan al pasar el dedo por encima. */}
         {emptySlots.map((s) => {
-          const hot = hoverCode === s.code;
+          const hot = hoverCode === s.code || (tappable && selectedId != null);
           return (
-            <View
+            <Pressable
               key={`slot-${s.code}`}
+              disabled={!tappable}
+              onPress={() => onTap?.({ kind: 'field', slotCode: s.code })}
               style={{
                 position: 'absolute',
                 left: cx(s.xPct),
@@ -410,7 +490,7 @@ export function LineupBoard({
               <Text style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>
                 {s.label}
               </Text>
-            </View>
+            </Pressable>
           );
         })}
 
@@ -426,8 +506,14 @@ export function LineupBoard({
             onStart={onStart}
             onMove={onMove}
             onEnd={onEnd}
+            onTap={tappable ? tapPlayer : undefined}
           >
-            <ChipVisual label={c.label} dorsal={c.dorsal} color={chipColor} />
+            <ChipVisual
+              label={c.label}
+              dorsal={c.dorsal}
+              color={chipColor}
+              selected={selectedId === c.playerId}
+            />
           </DraggableChip>
         ))}
       </View>
@@ -445,18 +531,10 @@ export function LineupBoard({
           minHeight: 76,
         }}
       >
-        <Text
-          style={{
-            marginBottom: 8,
-            fontSize: 11,
-            fontWeight: '600',
-            textTransform: 'uppercase',
-            letterSpacing: 0.5,
-            color: '#a1a1aa',
-          }}
-        >
-          {benchTitle} · {bench.length}
-        </Text>
+        <ZoneTitle
+          text={`${benchTitle} · ${bench.length}`}
+          onPress={tappable && selectedId != null ? () => onTap?.({ kind: 'bench' }) : undefined}
+        />
         {bench.length === 0 ? (
           <Text style={{ fontSize: 13, color: '#71717a' }}>{benchEmptyText}</Text>
         ) : (
@@ -470,6 +548,7 @@ export function LineupBoard({
                 onStart={onStart}
                 onMove={onMove}
                 onEnd={onEnd}
+                onTap={tappable ? tapPlayer : undefined}
               >
                 <View
                   style={{
@@ -477,8 +556,8 @@ export function LineupBoard({
                     alignItems: 'center',
                     gap: 6,
                     borderRadius: 999,
-                    borderWidth: 1,
-                    borderColor: '#e4e4e7',
+                    borderWidth: selectedId === p.playerId ? 2 : 1,
+                    borderColor: selectedId === p.playerId ? '#eab308' : '#e4e4e7',
                     paddingHorizontal: 8,
                     paddingVertical: 4,
                     backgroundColor: '#fff',
@@ -507,7 +586,99 @@ export function LineupBoard({
           </View>
         )}
       </View>
+
+      {/* ── DESCARTADOS (punto 4): zona de drop/toque; sacar a uno lo reincluye ── */}
+      {discarded ? (
+        <View
+          ref={discardedRef}
+          onLayout={measure}
+          style={{
+            borderRadius: 16,
+            borderWidth: hoverDiscarded ? 2 : 1,
+            borderStyle: 'dashed',
+            borderColor: hoverDiscarded ? '#ef4444' : '#d4d4d8',
+            backgroundColor: hoverDiscarded ? 'rgba(239,68,68,0.06)' : '#fafafa',
+            padding: 12,
+            minHeight: 76,
+          }}
+        >
+          <ZoneTitle
+            text={`${discardedTitle} · ${discarded.length}`}
+            onPress={
+              tappable && selectedId != null ? () => onTap?.({ kind: 'discarded' }) : undefined
+            }
+          />
+          {discarded.length === 0 ? (
+            <Text style={{ fontSize: 13, color: '#71717a' }}>{discardedEmptyText}</Text>
+          ) : (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {discarded.map((p) => (
+                <BenchDraggable
+                  key={`disc-${p.playerId}`}
+                  playerId={p.playerId}
+                  editable={editable}
+                  saving={savingIds.has(p.playerId)}
+                  onStart={onStart}
+                  onMove={onMove}
+                  onEnd={onEnd}
+                  onTap={tappable ? tapPlayer : undefined}
+                >
+                  <View
+                    style={{
+                      borderRadius: 999,
+                      borderWidth: selectedId === p.playerId ? 2 : 1,
+                      borderColor: selectedId === p.playerId ? '#eab308' : '#e4e4e7',
+                      paddingHorizontal: 10,
+                      paddingVertical: 4,
+                      backgroundColor: '#fff',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, color: '#71717a' }} numberOfLines={1}>
+                      {p.dorsal != null ? `${p.dorsal} · ` : ''}
+                      {p.label}
+                      {p.note ? ` · ${p.note}` : ''}
+                    </Text>
+                  </View>
+                </BenchDraggable>
+              ))}
+            </View>
+          )}
+          {discardedHint ? (
+            <Text style={{ marginTop: 8, fontSize: 11, color: '#a1a1aa' }}>{discardedHint}</Text>
+          ) : null}
+        </View>
+      ) : null}
     </View>
+  );
+}
+
+/** Título de zona (banquillo, descartados); con un jugador seleccionado se toca para llevarlo. */
+function ZoneTitle({ text, onPress }: { text: string; onPress?: () => void }) {
+  return (
+    <Pressable
+      disabled={!onPress}
+      onPress={onPress}
+      style={{
+        marginBottom: 8,
+        alignSelf: 'flex-start',
+        borderRadius: 999,
+        paddingHorizontal: onPress ? 10 : 0,
+        paddingVertical: onPress ? 4 : 0,
+        backgroundColor: onPress ? '#fef9c3' : 'transparent',
+      }}
+    >
+      <Text
+        style={{
+          fontSize: 11,
+          fontWeight: '600',
+          textTransform: 'uppercase',
+          letterSpacing: 0.5,
+          color: onPress ? '#a16207' : '#a1a1aa',
+        }}
+      >
+        {text}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -523,6 +694,7 @@ function BenchDraggable({
   onStart,
   onMove,
   onEnd,
+  onTap,
   children,
 }: {
   playerId: string;
@@ -531,6 +703,8 @@ function BenchDraggable({
   onStart: (playerId: string) => void;
   onMove: (absX: number, absY: number) => void;
   onEnd: (playerId: string, absX: number, absY: number) => void;
+  /** Toque (punto 3). Sin él, la ficha solo se arrastra. */
+  onTap?: (playerId: string) => void;
   children: ReactNode;
 }) {
   const tx = useSharedValue(0);
@@ -539,8 +713,17 @@ function BenchDraggable({
   const lastX = useSharedValue(0);
   const lastY = useSharedValue(0);
 
+  const tapCb = onTap ?? NOOP_TAP;
+  const tap = onTap
+    ? Gesture.Tap()
+        .enabled(editable && !saving)
+        .onEnd(() => {
+          runOnJS(tapCb)(playerId);
+        })
+    : null;
   const pan = Gesture.Pan()
     .enabled(editable && !saving)
+    .minDistance(8)
     .onBegin((e) => {
       active.value = 1;
       lastX.value = e.absoluteX;
@@ -583,7 +766,7 @@ function BenchDraggable({
   }));
 
   return (
-    <GestureDetector gesture={pan}>
+    <GestureDetector gesture={chipGesture(pan, tap)}>
       <Animated.View style={style}>{children}</Animated.View>
     </GestureDetector>
   );
