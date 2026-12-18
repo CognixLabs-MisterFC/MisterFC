@@ -13,7 +13,8 @@
  *  - `none` → nada.
  *
  * El rango son fechas civiles de Madrid, las dos inclusive. Nunca entra lo que aún
- * no ha pasado (`nowMs`).
+ * no ha pasado (`nowMs`), salvo en minutos: un partido cerrado es un partido jugado
+ * (`minutesRangeBounds`).
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -29,6 +30,7 @@ import {
   buildAttendanceGrid,
   buildMinutesGrid,
   isValidReportRange,
+  madridDateOf,
   type AttendanceGrid,
   type GridMembership,
   type GridPlayer,
@@ -67,6 +69,22 @@ export function reportRangeBounds(
   const dayAfterTo = fromZonedFields(ty, tm - 1, td + 1, 0, 0, 'Europe/Madrid');
   const to = Math.min(dayAfterTo.getTime(), nowMs);
   return { fromIso: from.toISOString(), toIso: new Date(to).toISOString() };
+}
+
+/**
+ * Límites de los partidos del informe de minutos. Solo entran partidos CERRADOS, y
+ * un partido cerrado es un partido jugado aunque su fecha sea posterior (decisión de
+ * Jose, 18-12-2026: se juega antes de la fecha programada). Si el rango llega hasta
+ * hoy, no hay límite superior (`toIso` null); si termina antes de hoy, se respeta
+ * su fin.
+ */
+export function minutesRangeBounds(
+  range: ReportRange,
+  nowMs: number,
+): { fromIso: string; toIso: string | null } {
+  const { fromIso, toIso } = reportRangeBounds(range, Number.POSITIVE_INFINITY);
+  const today = madridDateOf(new Date(nowMs).toISOString());
+  return { fromIso, toIso: range.to >= today ? null : toIso };
 }
 
 async function resolveAccess(supabase: DbClient, params: TeamGridParams): Promise<Access | null> {
@@ -225,17 +243,17 @@ export async function getTeamMinutesGridFromClient(
   const team = await loadTeam(supabase, params.clubId, params.teamId);
   if (!team) return null;
 
-  const { fromIso, toIso } = reportRangeBounds(params.range, params.nowMs ?? Date.now());
+  const { fromIso, toIso } = minutesRangeBounds(params.range, params.nowMs ?? Date.now());
+  let eventsQ = supabase
+    .from('events')
+    .select('id, type, starts_at, title, opponent_name, tournament_id')
+    .eq('team_id', params.teamId)
+    .in('type', MANAGEABLE_MATCH_TYPES)
+    .gte('starts_at', fromIso);
+  if (toIso) eventsQ = eventsQ.lt('starts_at', toIso);
   const [roster, eventsRes] = await Promise.all([
     loadRoster(supabase, params.teamId, params.range, access),
-    supabase
-      .from('events')
-      .select('id, type, starts_at, title, opponent_name, tournament_id')
-      .eq('team_id', params.teamId)
-      .in('type', MANAGEABLE_MATCH_TYPES)
-      .gte('starts_at', fromIso)
-      .lt('starts_at', toIso)
-      .order('starts_at', { ascending: true }),
+    eventsQ.order('starts_at', { ascending: true }),
   ]);
   const candidates = eventsRes.data ?? [];
 

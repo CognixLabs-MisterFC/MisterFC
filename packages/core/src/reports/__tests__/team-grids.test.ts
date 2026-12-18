@@ -8,7 +8,7 @@ import {
   sortGridPlayers,
   type GridPlayer,
 } from '../team-grids';
-import { reportRangeBounds } from '../team-grids-queries';
+import { minutesRangeBounds, reportRangeBounds } from '../team-grids-queries';
 
 const ana: GridPlayer = { playerId: 'ana', firstName: 'Ana', lastName: 'Ruiz', dorsal: 7 };
 const bea: GridPlayer = { playerId: 'bea', firstName: 'Bea', lastName: 'Gil', dorsal: 3 };
@@ -259,6 +259,24 @@ describe('orden y rango', () => {
     const ahora = Date.parse('2026-12-10T12:00:00Z');
     expect(reportRangeBounds({ from: '2026-12-01', to: '2026-12-31' }, ahora).toIso).toBe(
       '2026-12-10T12:00:00.000Z',
+    );
+  });
+
+  it('minutos: si el rango llega hasta hoy no hay límite superior; si no, su fin', () => {
+    // 18-12 a las 23:30 de Madrid (22:30 UTC): «hoy» es el 18 en Madrid.
+    const ahora = Date.parse('2026-12-18T22:30:00Z');
+    expect(minutesRangeBounds({ from: '2026-12-01', to: '2026-12-18' }, ahora)).toEqual({
+      fromIso: '2026-11-30T23:00:00.000Z',
+      toIso: null,
+    });
+    expect(minutesRangeBounds({ from: '2026-12-01', to: '2026-12-17' }, ahora)).toEqual({
+      fromIso: '2026-11-30T23:00:00.000Z',
+      toIso: '2026-12-17T23:00:00.000Z',
+    });
+    // A las 23:30 UTC ya es el 19 en Madrid: un rango que acaba el 18 ya es pasado.
+    const ya19 = Date.parse('2026-12-18T23:30:00Z');
+    expect(minutesRangeBounds({ from: '2026-12-01', to: '2026-12-18' }, ya19).toIso).toBe(
+      '2026-12-18T23:00:00.000Z',
     );
   });
 

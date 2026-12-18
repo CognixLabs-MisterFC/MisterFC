@@ -39,6 +39,8 @@ function makeClient(tables: Record<string, Record<string, unknown>[]>) {
           if (op === 'eq') return r[col] === val;
           if (op === 'in') return (val as unknown[]).includes(r[col]);
           if (op === 'is') return r[col] === val;
+          if (op === 'gte') return Date.parse(String(r[col])) >= Date.parse(String(val));
+          if (op === 'lt') return Date.parse(String(r[col])) < Date.parse(String(val));
           return true;
         }),
       );
@@ -275,6 +277,74 @@ describe('getTeamMinutesGridFromClient', () => {
     expect(filtrosPorJugador(calls, 'team_members')).toEqual([['hijo']]);
     expect(filtrosPorJugador(calls, 'match_player_stats')).toEqual([['hijo']]);
     expect(filtrosPorJugador(calls, 'callup_decisions')).toEqual([['hijo']]);
+  });
+
+  // Decisión de Jose, 18-12-2026: un partido cerrado es un partido jugado. El caso
+  // real: dos partidos del 19-12 jugados y cerrados el 18-12, y el informe de
+  // diciembre del 18 no enseñaba nada.
+  describe('un partido cerrado con fecha posterior a hoy', () => {
+    const ahora = Date.parse('2026-12-18T17:40:00Z');
+    const conAdelantado = {
+      ...tables,
+      events: [
+        ...tables.events,
+        {
+          id: 'adelantado',
+          team_id: 't-1',
+          type: 'friendly',
+          starts_at: '2026-12-19T17:00:00Z',
+          title: 'Amistoso',
+          opponent_name: null,
+          tournament_id: null,
+        },
+        {
+          id: 'futuro-sin-jugar',
+          team_id: 't-1',
+          type: 'match',
+          starts_at: '2026-12-20T10:00:00Z',
+          title: 'J9',
+          opponent_name: null,
+          tournament_id: null,
+        },
+      ],
+      match_state: [
+        ...tables.match_state,
+        { event_id: 'adelantado', status: 'closed' },
+        { event_id: 'futuro-sin-jugar', status: 'not_started' },
+      ],
+      match_player_stats: [
+        ...tables.match_player_stats,
+        { event_id: 'adelantado', player_id: 'hijo', minutes_played: 40 },
+      ],
+    };
+    const diciembre = {
+      ...director,
+      nowMs: ahora,
+      range: { from: '2026-12-01', to: '2026-12-18' },
+    };
+
+    it('el rango llega hasta hoy: cuenta, y la consulta no pone límite superior', async () => {
+      const { client, calls } = makeClient(conAdelantado);
+      const out = await getTeamMinutesGridFromClient(client, diciembre);
+      expect(out?.grid.columns.map((c) => c.eventId)).toEqual(['adelantado']);
+      const fila = out!.grid.rows.find((r) => r.player.playerId === 'hijo')!;
+      expect(fila.cells).toEqual([{ kind: 'played', minutes: 40 }]);
+      const ev = calls.find((c) => c.table === 'events' && c.select.includes('opponent_name'))!;
+      expect(ev.filters).toContainEqual(['gte', 'starts_at', '2026-11-30T23:00:00.000Z']);
+      expect(ev.filters.some(([op]) => op === 'lt')).toBe(false);
+    });
+
+    it('el rango termina antes de hoy: se respeta su fin', async () => {
+      const { client, calls } = makeClient(conAdelantado);
+      const out = await getTeamMinutesGridFromClient(client, {
+        ...director,
+        nowMs: ahora,
+        range: { from: '2026-12-01', to: '2026-12-17' },
+      });
+      expect(out?.grid.columns).toEqual([]);
+      const ev = calls.find((c) => c.table === 'events' && c.select.includes('opponent_name'))!;
+      expect(ev.filters).toContainEqual(['lt', 'starts_at', '2026-12-17T23:00:00.000Z']);
+    });
   });
 
   it('un rango imposible no lee nada', async () => {
