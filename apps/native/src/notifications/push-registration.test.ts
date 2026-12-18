@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@misterfc/core';
+import * as Notifications from 'expo-notifications';
+import {
+  disablePushOnThisDevice,
+  enablePushNotifications,
+  registerPushTokenIfPermitted,
+} from './push-registration';
 
 /**
  * Punto 8 de la ronda de pruebas (18-12-2026): en iOS la tarjeta del perfil daba
@@ -48,13 +54,6 @@ vi.mock('./opt-out-store', () => ({
   isPushOptedOut: vi.fn(async () => false),
   setPushOptedOut: vi.fn(async () => undefined),
 }));
-
-import * as Notifications from 'expo-notifications';
-import {
-  disablePushOnThisDevice,
-  enablePushNotifications,
-  registerPushTokenIfPermitted,
-} from './push-registration';
 
 function fakeSupabase() {
   return {
