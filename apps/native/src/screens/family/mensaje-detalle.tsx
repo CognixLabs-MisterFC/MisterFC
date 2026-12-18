@@ -1,12 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import {
   getConversationMessagesFromClient,
   markConversationReadFromClient,
@@ -20,6 +13,7 @@ import { useCached } from '@/data/use-cached';
 import { useIsOnline } from '@/data/connectivity';
 import { invalidateAfterWrite } from '@/data/cache-resources';
 import { useForegroundPoll } from '@/hooks/use-foreground-poll';
+import { useMarkReadWhileOpen } from '@/messaging/use-mark-read';
 import { callServerEndpoint } from '@/lib/server-api';
 import { OfflineBanner, LoadingScreen, EmptyState } from '@/ui/feedback';
 import { KeyboardStickyBar } from '@/ui/keyboard';
@@ -51,9 +45,7 @@ export function MensajeDetalleScreen({
   const { data, fromCache, loading, refresh } = useCached<ConversationMessage[]>(
     eventScopedCacheKey('thread', conversationId ?? 'none'),
     (sb) =>
-      conversationId
-        ? getConversationMessagesFromClient(sb, conversationId)
-        : Promise.resolve([]),
+      conversationId ? getConversationMessagesFromClient(sb, conversationId) : Promise.resolve([]),
   );
   useForegroundPoll(refresh, MESSAGES_POLL_MS);
 
@@ -79,19 +71,15 @@ export function MensajeDetalleScreen({
     [conversationId, refresh],
   );
 
-  // Marcar leído al abrir (y al reconectar): escritura de bajo riesgo por RLS.
-  // Sin red se omite con gracia (se marcará al volver la conexión).
-  useEffect(() => {
-    if (!online || !conversationId || !userId) return;
-    void markConversationReadFromClient(
-      supabase,
-      conversationId,
-      userId,
-      new Date().toISOString(),
-    ).then(() => {
-      void invalidateAfterWrite('markConversationRead');
-    });
-  }, [online, conversationId, userId]);
+  // Marcar leído mientras el hilo está DELANTE: al enfocarlo (también al volver, la
+  // pantalla no se desmonta) y con cada mensaje nuevo del polling (punto 9).
+  useMarkReadWhileOpen(
+    conversationId && userId
+      ? () =>
+          markConversationReadFromClient(supabase, conversationId, userId, new Date().toISOString())
+      : null,
+    data?.[data.length - 1]?.id ?? null,
+  );
 
   if (!conversationId) return <EmptyState message={t('mensajes.unavailable')} />;
   if (loading) return <LoadingScreen />;
@@ -140,7 +128,9 @@ function Bubble({
         className="max-w-[80%] rounded-2xl px-3 py-2"
         style={mine ? { backgroundColor: accent } : { backgroundColor: '#f4f4f5' }}
       >
-        <Text className={mine ? 'text-sm text-white' : 'text-sm text-[#0F1B2E]'}>{message.body}</Text>
+        <Text className={mine ? 'text-sm text-white' : 'text-sm text-[#0F1B2E]'}>
+          {message.body}
+        </Text>
       </View>
       <Text className="mt-0.5 text-[10px] text-zinc-400">
         {formatShortDateTime(t, message.sent_at)}

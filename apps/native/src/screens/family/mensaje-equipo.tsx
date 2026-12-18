@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import {
   getTeamMessagesFromClient,
@@ -13,6 +13,7 @@ import { useCached } from '@/data/use-cached';
 import { useIsOnline } from '@/data/connectivity';
 import { invalidateAfterWrite } from '@/data/cache-resources';
 import { useForegroundPoll } from '@/hooks/use-foreground-poll';
+import { useMarkReadWhileOpen } from '@/messaging/use-mark-read';
 import { callServerEndpoint } from '@/lib/server-api';
 import { OfflineBanner, LoadingScreen, EmptyState } from '@/ui/feedback';
 import { Composer } from './mensaje-detalle';
@@ -44,9 +45,7 @@ export function MensajeEquipoScreen({
   const { data, fromCache, loading, refresh } = useCached<TeamThreadMessage[]>(
     eventScopedCacheKey('team-thread', teamConversationId ?? 'none'),
     (sb) =>
-      teamConversationId
-        ? getTeamMessagesFromClient(sb, teamConversationId)
-        : Promise.resolve([]),
+      teamConversationId ? getTeamMessagesFromClient(sb, teamConversationId) : Promise.resolve([]),
   );
   useForegroundPoll(refresh, MESSAGES_POLL_MS);
 
@@ -71,17 +70,20 @@ export function MensajeEquipoScreen({
     [teamConversationId, refresh],
   );
 
-  useEffect(() => {
-    if (!online || !teamConversationId || !userId) return;
-    void markTeamConversationReadFromClient(
-      supabase,
-      teamConversationId,
-      userId,
-      new Date().toISOString(),
-    ).then(() => {
-      void invalidateAfterWrite('markConversationRead');
-    });
-  }, [online, teamConversationId, userId]);
+  // Marcar leído mientras el hilo está DELANTE: al enfocarlo (también al volver, la
+  // pantalla no se desmonta) y con cada mensaje nuevo del polling (punto 9).
+  useMarkReadWhileOpen(
+    teamConversationId && userId
+      ? () =>
+          markTeamConversationReadFromClient(
+            supabase,
+            teamConversationId,
+            userId,
+            new Date().toISOString(),
+          )
+      : null,
+    data?.[data.length - 1]?.id ?? null,
+  );
 
   if (!teamConversationId) return <EmptyState message={t('mensajes.unavailable')} />;
   if (loading) return <LoadingScreen />;
@@ -140,7 +142,9 @@ function TeamBubble({
         className="max-w-[80%] rounded-2xl px-3 py-2"
         style={mine ? { backgroundColor: accent } : { backgroundColor: '#f4f4f5' }}
       >
-        <Text className={mine ? 'text-sm text-white' : 'text-sm text-[#0F1B2E]'}>{message.body}</Text>
+        <Text className={mine ? 'text-sm text-white' : 'text-sm text-[#0F1B2E]'}>
+          {message.body}
+        </Text>
       </View>
       <Text className="mt-0.5 text-[10px] text-zinc-400">
         {formatShortDateTime(t, message.created_at)}
