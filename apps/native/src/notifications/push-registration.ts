@@ -10,8 +10,11 @@ import { isPushOptedOut, setPushOptedOut } from './opt-out-store';
 /**
  * O2-4 PR-2 — Registro del Expo push token del dispositivo.
  *
- * El token se registra con la RPC `register_expo_push_token(token,'android',info)`
+ * El token se registra con la RPC `register_expo_push_token(token,plataforma,info)`
  * de PR-1 (UNIQUE(token) + upsert: reasigna al usuario que registra, ver PR-1).
+ * Android e iOS (punto 8, 18-12-2026: la Push Key de APNs ya está en EAS; hasta
+ * entonces iOS se cortaba aquí y la tarjeta del perfil daba error con el permiso
+ * concedido).
  * `getExpoPushTokenAsync` falla de forma transitoria → reintentos con backoff.
  * Nada aquí LANZA hacia el arranque: el push es best-effort, no bloquea la app.
  *
@@ -33,10 +36,13 @@ export async function ensureAndroidChannel(): Promise<void> {
   });
 }
 
+/** Plataforma del aparato tal como la guarda `expo_push_tokens` (check android/ios). */
+export function pushPlatform(): 'android' | 'ios' {
+  return Platform.OS === 'ios' ? 'ios' : 'android';
+}
+
 function projectId(): string | undefined {
-  const eas = Constants.expoConfig?.extra?.eas as
-    | { projectId?: string }
-    | undefined;
+  const eas = Constants.expoConfig?.extra?.eas as { projectId?: string } | undefined;
   return eas?.projectId;
 }
 
@@ -45,7 +51,7 @@ function deviceInfo(): string {
   return [
     Device.manufacturer,
     Device.modelName,
-    Device.osVersion ? `Android ${Device.osVersion}` : null,
+    Device.osVersion ? `${pushPlatform() === 'ios' ? 'iOS' : 'Android'} ${Device.osVersion}` : null,
   ]
     .filter((s): s is string => typeof s === 'string' && s.length > 0)
     .join(' · ')
@@ -136,9 +142,6 @@ export async function registerPushTokenIfPermitted(
   userId: string | null = null,
 ): Promise<RegisterResult> {
   try {
-    // Android-only en O2-4 (iOS pospuesto: sin APNs configurado).
-    if (Platform.OS !== 'android') return { ok: false, reason: 'no-permission' };
-
     // Apagado en este aparato: no se vuelve a dar de alta. Va ANTES del permiso
     // porque es una decisión del usuario, no del sistema — y sin esto el registro
     // de cada login resucitaría el token y el interruptor duraría una sesión.
@@ -155,24 +158,19 @@ export async function registerPushTokenIfPermitted(
 
     const { error } = await supabase.rpc('register_expo_push_token', {
       p_token: token,
-      p_platform: 'android',
+      p_platform: pushPlatform(),
       p_device_info: deviceInfo(),
     });
     if (error) {
       // La RPC devolvió error (p.ej. 28000 sin sesión). Adjuntamos código/mensaje
       // de Postgres (técnicos, sin PII) para saber la causa exacta.
-      reportPushFailure(
-        'rpc',
-        'rpc-error',
-        `register_expo_push_token: ${error.message}`,
-        {
-          rpcCode: error.code ?? null,
-          rpcDetails: error.details ?? null,
-          rpcHint: error.hint ?? null,
-          tokenPresent: token.length > 0,
-          tokenLength: token.length,
-        },
-      );
+      reportPushFailure('rpc', 'rpc-error', `register_expo_push_token: ${error.message}`, {
+        rpcCode: error.code ?? null,
+        rpcDetails: error.details ?? null,
+        rpcHint: error.hint ?? null,
+        tokenPresent: token.length > 0,
+        tokenLength: token.length,
+      });
       return { ok: false, reason: 'rpc-error' };
     }
     return { ok: true, token };
@@ -251,7 +249,8 @@ export async function enablePushNotifications(
  * tablet y móvil apaga uno y el otro sigue. La RLS
  * (`expo_push_tokens_delete_own`) impide tocar los de nadie más.
  *
- * Si no se puede leer el token del dispositivo, se borra POR user_id + plataforma:
+ * Si no se puede leer el token del dispositivo, se borra POR user_id + plataforma (la
+ * de ESTE aparato: apagar el iPhone no apaga la tablet Android):
  * sin eso, quien reinstala y quiere apagarlo se quedaría con una fila huérfana
  * recibiendo avisos que ya no ve.
  */
@@ -267,14 +266,12 @@ export async function disablePushOnThisDevice(
     const query = supabase.from('expo_push_tokens').delete();
     const { error } = token
       ? await query.eq('token', token)
-      : await query.eq('platform', 'android');
+      : await query.eq('platform', pushPlatform());
     if (error) {
-      reportPushFailure(
-        'register',
-        'disable-failed',
-        `borrar el token falló: ${error.message}`,
-        { rpcCode: error.code ?? null, hadToken: Boolean(token) },
-      );
+      reportPushFailure('register', 'disable-failed', `borrar el token falló: ${error.message}`, {
+        rpcCode: error.code ?? null,
+        hadToken: Boolean(token),
+      });
       return { ok: false };
     }
     return { ok: true };
