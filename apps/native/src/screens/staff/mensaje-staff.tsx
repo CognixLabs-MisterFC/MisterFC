@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import {
   getStaffConversationMessagesFromClient,
@@ -13,6 +13,7 @@ import { useCached } from '@/data/use-cached';
 import { useIsOnline } from '@/data/connectivity';
 import { invalidateAfterWrite } from '@/data/cache-resources';
 import { useForegroundPoll } from '@/hooks/use-foreground-poll';
+import { useMarkReadWhileOpen } from '@/messaging/use-mark-read';
 import { callServerEndpoint } from '@/lib/server-api';
 import { OfflineBanner, LoadingScreen, EmptyState } from '@/ui/feedback';
 import { appLocale, useTranslations } from '@/locale/provider';
@@ -74,18 +75,20 @@ export function MensajeStaffScreen({
     [conversationId, refresh],
   );
 
-  // Marcar leído al abrir (y al reconectar). Sin red se omite con gracia.
-  useEffect(() => {
-    if (!online || !conversationId || !userId) return;
-    void markStaffConversationReadFromClient(
-      supabase,
-      conversationId,
-      userId,
-      new Date().toISOString(),
-    ).then(() => {
-      void invalidateAfterWrite('markConversationRead');
-    });
-  }, [online, conversationId, userId]);
+  // Marcar leído mientras el hilo está DELANTE: al enfocarlo (también al volver, la
+  // pantalla no se desmonta) y con cada mensaje nuevo del polling (punto 9).
+  useMarkReadWhileOpen(
+    conversationId && userId
+      ? () =>
+          markStaffConversationReadFromClient(
+            supabase,
+            conversationId,
+            userId,
+            new Date().toISOString(),
+          )
+      : null,
+    data?.[data.length - 1]?.id ?? null,
+  );
 
   if (!conversationId) return <EmptyState message={t('mensajes.unavailable')} />;
   if (loading) return <LoadingScreen />;
@@ -107,12 +110,7 @@ export function MensajeStaffScreen({
       ) : (
         <ScrollView contentContainerStyle={{ padding: 12, gap: 8 }}>
           {messages.map((m) => (
-            <Bubble
-              key={m.id}
-              message={m}
-              mine={m.sender_profile_id === userId}
-              accent={accent}
-            />
+            <Bubble key={m.id} message={m} mine={m.sender_profile_id === userId} accent={accent} />
           ))}
         </ScrollView>
       )}
