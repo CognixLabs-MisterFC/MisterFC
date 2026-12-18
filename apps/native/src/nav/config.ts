@@ -250,8 +250,8 @@ const STAFF_MENU_BASE: MenuDef[] = [
   { name: 'post-partido', labelKey: 'nav.post_partido' },
   { name: 'asistencia', labelKey: 'nav.asistencia' },
   { name: 'estadisticas-equipo', labelKey: 'nav.estadisticas_equipo' },
-  // 19-C — Estado de los informes de la campaña por equipo (SUS equipos). Dispatcher:
-  // 0 equipos / 1 directo / varios con picker; si no hay campaña lanzada, lo dice.
+  // Índice de informes (punto 11, 18-12-2026): asistencia y minutos de los equipos que
+  // ve, como en la web, y la campaña de desarrollo (`informes-desarrollo`).
   { name: 'informes', labelKey: 'nav.informes' },
   { name: 'cuerpo-tecnico-ligero', labelKey: 'nav.cuerpo_tecnico_ligero' },
   { name: 'anuncios', labelKey: 'nav.anuncios' },
@@ -294,9 +294,15 @@ const STAFF_HIDDEN: MenuDef[] = [
   // O2-12 — hilo 1:1 privado entre staff (?conversationId), alcanzado desde la bandeja
   // (filtro CLUB) o el selector "nuevo → Club".
   { name: 'mensaje-staff', labelKey: 'nav.mensajes' },
+  // 19-C — Estado de los informes de la campaña por equipo (SUS equipos). Dispatcher:
+  // 0 equipos / 1 directo / varios con picker; si no hay campaña lanzada, lo dice.
+  // Era la entrada «Informes» del menú; ahora se llega desde su índice.
+  { name: 'informes-desarrollo', labelKey: 'nav.informes' },
   // 19-C — 2º nivel de Informes: jugadores del equipo con su estado (?teamId&period).
   // Alcanzado desde el picker del dispatcher cuando el entrenador tiene >1 equipo.
   { name: 'informes-jugadores', labelKey: 'nav.informes' },
+  // Índice de informes — equipos con asistencia o minutos (?kind) → su cuadrícula.
+  { name: 'informes-equipos', labelKey: 'nav.informes' },
   // O2-16 — Listas de entrenos PENDIENTES del entrenador (sin pasar lista / sin
   // sesión). Se alcanzan desde las tarjetas de tarea del inicio; href:null.
   { name: 'entrenos-sin-lista', labelKey: 'nav.asistencia' },
@@ -319,6 +325,9 @@ const DIRECTION_MENU: MenuDef[] = [
   { name: 'jugadores', labelKey: 'nav.jugadores' },
   { name: 'cuerpo-tecnico', labelKey: 'nav.cuerpo_tecnico' },
   { name: 'supresiones', labelKey: 'nav.supresiones' },
+  // Índice de informes (punto 11, 18-12-2026): asistencia y minutos de todos los
+  // equipos, como en la web, y el progreso de la campaña de desarrollo.
+  { name: 'informes', labelKey: 'nav.informes' },
   { name: 'anuncios', labelKey: 'nav.anuncios' },
   { name: 'novedades', labelKey: 'nav.novedades' },
   { name: 'perfil', labelKey: 'nav.perfil' },
@@ -348,6 +357,8 @@ const DIRECTION_HIDDEN: MenuDef[] = [
   { name: 'equipo-estadisticas', labelKey: 'nav.equipos' },
   // Bloque de informes — asistencia o minutos del equipo (?teamId&kind).
   { name: 'cuadricula', labelKey: 'nav.equipos' },
+  // Índice de informes — equipos con asistencia o minutos (?kind) → su cuadrícula.
+  { name: 'informes-equipos', labelKey: 'nav.informes' },
   // D1b-2 — convocatorias del equipo (?teamId) + detalle read-only (?eventId).
   { name: 'convocatorias', labelKey: 'nav.equipos' },
   { name: 'convocatoria', labelKey: 'nav.equipos' },
