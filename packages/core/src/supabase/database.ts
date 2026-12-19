@@ -1408,6 +1408,120 @@ export type Database = {
           },
         ]
       }
+      ffcv_club_sources: {
+        Row: {
+          club_id: string
+          source: string
+          updated_at: string
+          updated_by: string | null
+          web_base_url: string | null
+        }
+        Insert: {
+          club_id: string
+          source: string
+          updated_at?: string
+          updated_by?: string | null
+          web_base_url?: string | null
+        }
+        Update: {
+          club_id?: string
+          source?: string
+          updated_at?: string
+          updated_by?: string | null
+          web_base_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ffcv_club_sources_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: true
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ffcv_club_sources_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ffcv_sync_runs: {
+        Row: {
+          club_id: string
+          created: number | null
+          error: string | null
+          finished_at: string | null
+          id: string
+          omitted: number | null
+          read_count: number | null
+          scope: string
+          section: string
+          source: string
+          started_at: string
+          status: string
+          teams_failed: number | null
+          teams_ok: number | null
+          triggered_by: string | null
+          unchanged: number | null
+          updated: number | null
+        }
+        Insert: {
+          club_id: string
+          created?: number | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          omitted?: number | null
+          read_count?: number | null
+          scope: string
+          section: string
+          source: string
+          started_at?: string
+          status?: string
+          teams_failed?: number | null
+          teams_ok?: number | null
+          triggered_by?: string | null
+          unchanged?: number | null
+          updated?: number | null
+        }
+        Update: {
+          club_id?: string
+          created?: number | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          omitted?: number | null
+          read_count?: number | null
+          scope?: string
+          section?: string
+          source?: string
+          started_at?: string
+          status?: string
+          teams_failed?: number | null
+          teams_ok?: number | null
+          triggered_by?: string | null
+          unchanged?: number | null
+          updated?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ffcv_sync_runs_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ffcv_sync_runs_triggered_by_fkey"
+            columns: ["triggered_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       holidays: {
         Row: {
           club_id: string
