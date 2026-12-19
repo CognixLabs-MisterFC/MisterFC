@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { crearFuenteApiFfcv } from '../fuentes/api-ffcv';
-import { SECCIONES_WEB_CLUB } from '../fuentes/web-club';
+import { SECCIONES_WEB_CLUB, crearFuenteWebClub } from '../fuentes/web-club';
 import type { FuenteFfcv, LecturaDeEquipo, PartidoLeido } from '../fuentes/fuente';
 import type { EquipoParaImportar, EventoExistente } from '../importar';
 import {
+  CUBRE_DE_LA_FUENTE,
   aplicarPartidosFromClient,
   cambiosDelParche,
   estadoFinal,
@@ -452,6 +453,13 @@ describe('qué se puede lanzar', () => {
     expect(seccionEjecutable({ cubre: new Set(['sanciones'] as const) }, 'sanciones')).toBe(false);
   });
 
+  it('CUBRE_DE_LA_FUENTE es lo que declara cada fuente, no una lista aparte', () => {
+    expect(CUBRE_DE_LA_FUENTE.web_club).toBe(
+      crearFuenteWebClub({ base: 'https://www.udfonteta.es' }).cubre,
+    );
+    expect(CUBRE_DE_LA_FUENTE.api_ffcv).toBe(crearFuenteApiFfcv().cubre);
+  });
+
   it('la API cubre campos', () => {
     expect(seccionEjecutable(crearFuenteApiFfcv(), 'campos')).toBe(true);
   });
@@ -476,6 +484,8 @@ describe('el registro de cada descarga', () => {
     expect(estadoFinal(15, 0)).toBe('ok');
     expect(estadoFinal(14, 1)).toBe('partial');
     expect(estadoFinal(0, 15)).toBe('failed');
+    // Si no llegó ningún lote no hay nada contado, y eso no es «todo bien».
+    expect(estadoFinal(0, 0)).toBe('failed');
   });
 
   it('la suma del lote cuenta los equipos y los partidos', () => {

@@ -43,7 +43,9 @@ export default async function PlatformLayout({ children, params }: Props) {
           <span>{t('back_to_app')}</span>
         </Link>
       </header>
-      <PlatformTabs labels={{ clubs: t('tabs.clubs'), data: t('tabs.data') }} />
+      <PlatformTabs
+        labels={{ clubs: t('tabs.clubs'), data: t('tabs.data'), ffcv: t('tabs.ffcv') }}
+      />
       <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10">{children}</main>
     </div>
   );

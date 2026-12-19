@@ -44,6 +44,8 @@ import { direccionDeMapa, direccionesConCampoPropio } from './campos';
 import type { FfcvConfig } from './client';
 import type { PartidoFfcv } from './types';
 import type { AlcanceLectura, FuenteFfcv, FuenteFfcvId } from './fuentes/fuente';
+import { SECCIONES_API_FFCV } from './fuentes/api-ffcv';
+import { SECCIONES_WEB_CLUB } from './fuentes/web-club';
 import type { SeccionFfcv } from './fuentes/secciones';
 
 type Cliente = SupabaseClient<Database>;
@@ -75,6 +77,16 @@ export const SECCION_DA_DE_ALTA: Record<SeccionQueEscribe, boolean> = {
 export const SOLO_POR_JUGAR: Record<FuenteFfcvId, boolean> = {
   web_club: true,
   api_ffcv: false,
+};
+
+/**
+ * Lo que cubre cada fuente, sin tener que construirla: la pantalla lo necesita para
+ * apagar botones aunque el club aún no tenga guardada la web. Son las MISMAS constantes
+ * que declara cada fuente (un test lo ata), no una lista aparte.
+ */
+export const CUBRE_DE_LA_FUENTE: Record<FuenteFfcvId, ReadonlySet<SeccionFfcv>> = {
+  web_club: SECCIONES_WEB_CLUB,
+  api_ffcv: SECCIONES_API_FFCV,
 };
 
 export function esSeccionQueEscribe(s: SeccionFfcv): s is SeccionQueEscribe {
@@ -395,8 +407,9 @@ export function estadoFinal(
   equiposBien: number,
   equiposMal: number,
 ): Exclude<EstadoDeDescarga, 'running'> {
-  if (equiposMal === 0) return 'ok';
+  // Ningún equipo contado no es «todo bien»: es que no llegó ningún lote.
   if (equiposBien === 0) return 'failed';
+  if (equiposMal === 0) return 'ok';
   return 'partial';
 }
 

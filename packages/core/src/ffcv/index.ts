@@ -90,6 +90,7 @@ export * from './fuentes/index';
 
 export {
   COLUMNAS_DE_LA_SECCION,
+  CUBRE_DE_LA_FUENTE,
   INTERRUMPIDA_TRAS_MS,
   NOCHE_PROGRAMADA,
   SECCIONES_QUE_ESCRIBEN,
