@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { CachedState } from '@/data/use-cached';
 import { whilePending } from './while-pending';
+
+// `whilePending` solo sirve si la relectura se puede ESPERAR. Si `refresh` volviera a
+// devolver `void`, `await refresh()` seguiría compilando y no esperaría nada: el
+// defecto volvería sin ruido. Esta línea lo convierte en un error del typecheck.
+export const refreshIsAwaitable: (s: CachedState<unknown>) => Promise<void> = (s) => s.refresh();
 
 function deferred() {
   let resolve!: () => void;
