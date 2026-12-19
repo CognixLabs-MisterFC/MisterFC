@@ -1,4 +1,4 @@
--- COMPETICIÓN · LOS GRUPOS DE LA FFCV, SUS PARTIDOS Y SU CLASIFICACIÓN.
+-- COMPETICIÓN · LOS GRUPOS DE LA FFCV, SUS PARTIDOS, SU CLASIFICACIÓN Y LAS SANCIONES.
 --
 -- PARA QUÉ. La pantalla «Competición» (decisión de Jose, 19-12-2026) enseña a todo el
 -- club, en web y app, la clasificación del grupo de cada equipo, los resultados jornada
@@ -8,6 +8,8 @@
 --   · `ffcv_groups`           — el grupo: temporada + competición + grupo de la FFCV.
 --   · `ffcv_group_matches`    — TODOS los partidos del grupo, no solo los nuestros.
 --   · `ffcv_group_standings`  — la clasificación, tal cual viene: no se calcula.
+--   · `ffcv_group_sanctions`  — las sanciones de los nuestros: jugador, entrenador o
+--                               delegado (en fútbol base sancionan a los tres).
 --
 -- ── TODO CUELGA DEL GRUPO, Y EL GRUPO ES DE TODOS ───────────────────────────────────
 -- Ni `club_id` ni `team_id`: es información pública de la FFCV y dos clubes del mismo
@@ -35,6 +37,16 @@
 --     Hacerlo en dos peticiones dejaría el grupo sin clasificación si la segunda falla.
 --     Es SECURITY INVOKER: no salta la RLS, la usa. Un no-superadmin que la llame choca
 --     en el INSERT (42501) y la llamada entera se deshace.
+--   · Las sanciones, igual, pero por EQUIPO dentro del grupo: cada descarga sustituye
+--     las de nuestro equipo en ese grupo (`ffcv_sustituir_sanciones`), y las de otro
+--     equipo del mismo grupo no se tocan.
+--
+-- ── CERO FILAS ES UN ERROR, NUNCA UN BORRADO ────────────────────────────────────────
+-- Decisión de Jose (19-12): «Una descarga que devuelva CERO no debe borrar lo que hay.
+-- Si la fuente falla y viene vacía, sustituir deja al equipo sin sanciones y nadie se
+-- entera.» Las dos funciones de sustituir LANZAN (22023) con un array vacío y no tocan
+-- nada; la descarga lo cuenta como fallo. Consecuencia que se acepta: por esta vía no se
+-- puede vaciar la clasificación ni las sanciones de un equipo.
 --
 -- ── RESALTAR A NUESTRO EQUIPO: POR CÓDIGO, NUNCA POR NOMBRE ─────────────────────────
 -- Cada partido y cada fila de la clasificación guardan el NOMBRE (siempre) y el CÓDIGO
@@ -48,6 +60,10 @@
 -- cual viene, y una sanción federativa puede quitar puntos (por eso pueden ser < 0).
 -- La fecha y la hora van separadas: una fuente puede traer el día sin la hora, y meter
 -- una hora de relleno en un timestamptz la haría pasar por verdadera.
+--
+-- Las sanciones guardan el nombre tal cual viene, SIN enlazarlo a la ficha de nuestro
+-- jugador (decisión 3 de Jose, 19-12): enlazar por nombre falla con tildes y apellidos
+-- repetidos. Lo que dice que el sancionado es «nuestro» es el código FFCV del equipo.
 --
 -- Suite: supabase/tests/competicion_grupos_ffcv.sql
 
@@ -160,6 +176,36 @@ create unique index ffcv_group_standings_team_code_uniq
   on public.ffcv_group_standings (group_id, team_code)
   where team_code is not null;
 
+create table public.ffcv_group_sanctions (
+  id             uuid primary key default gen_random_uuid(),
+  group_id       uuid not null references public.ffcv_groups(id) on delete cascade,
+  team_code      text not null,
+  person_kind    text not null,
+  person_name    text not null,
+  sanctioned_on  date,
+  matches_banned integer,
+  reason         text,
+  updated_at     timestamptz not null default now(),
+  constraint ffcv_group_sanctions_team_code_format check (team_code ~ '^[0-9]{1,20}$'),
+  constraint ffcv_group_sanctions_person_kind_valid check (
+    person_kind in ('jugador', 'entrenador', 'delegado')
+  ),
+  constraint ffcv_group_sanctions_name_not_blank check (btrim(person_name) <> ''),
+  constraint ffcv_group_sanctions_matches_positive check (
+    matches_banned is null or matches_banned > 0
+  )
+);
+
+comment on table public.ffcv_group_sanctions is
+  'Sanciones de los nuestros en un grupo de la FFCV: jugador, entrenador o delegado. El '
+  'nombre va tal cual viene, sin enlazar a la ficha (decision de Jose, 19-12-2026). Cada '
+  'descarga sustituye las de un equipo con ffcv_sustituir_sanciones.';
+comment on column public.ffcv_group_sanctions.team_code is
+  'Codigo FFCV de nuestro equipo: es lo que dice que el sancionado es nuestro.';
+
+create index ffcv_group_sanctions_group_team_idx
+  on public.ffcv_group_sanctions (group_id, team_code);
+
 -- ── El puente club → grupo ───────────────────────────────────────────────────────────
 create or replace function public.user_can_read_ffcv_group(p_group_id uuid)
 returns boolean
@@ -206,6 +252,10 @@ begin
   if jsonb_typeof(p_filas) is distinct from 'array' then
     raise exception 'p_filas debe ser un array json' using errcode = '22023';
   end if;
+  -- Cero filas es una descarga rota, no una clasificación vacía (decisión de Jose, 19-12).
+  if jsonb_array_length(p_filas) = 0 then
+    raise exception 'clasificacion vacia: no se sustituye' using errcode = '22023';
+  end if;
 
   delete from public.ffcv_group_standings where group_id = p_group_id;
 
@@ -226,16 +276,65 @@ $$;
 
 comment on function public.ffcv_sustituir_clasificacion(uuid, jsonb) is
   'Sustituye la clasificacion de un grupo: borra la que hay e inserta p_filas, todo en '
-  'la misma transaccion. SECURITY INVOKER: la RLS decide (solo superadmin). Devuelve las '
-  'filas insertadas.';
+  'la misma transaccion. Con p_filas vacio LANZA (22023) y no toca nada. SECURITY '
+  'INVOKER: la RLS decide (solo superadmin). Devuelve las filas insertadas.';
 
 revoke all on function public.ffcv_sustituir_clasificacion(uuid, jsonb) from public;
 grant execute on function public.ffcv_sustituir_clasificacion(uuid, jsonb) to authenticated;
+
+-- ── Sustituir las sanciones de un equipo del grupo, en una sola llamada ─────────────
+create or replace function public.ffcv_sustituir_sanciones(
+  p_group_id  uuid,
+  p_team_code text,
+  p_filas     jsonb
+)
+returns integer
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $$
+declare
+  n integer;
+begin
+  if jsonb_typeof(p_filas) is distinct from 'array' then
+    raise exception 'p_filas debe ser un array json' using errcode = '22023';
+  end if;
+  -- Cero filas es una descarga rota, no un equipo sin sanciones (decisión de Jose, 19-12).
+  if jsonb_array_length(p_filas) = 0 then
+    raise exception 'sanciones vacias: no se sustituye' using errcode = '22023';
+  end if;
+
+  delete from public.ffcv_group_sanctions
+   where group_id = p_group_id and team_code = p_team_code;
+
+  -- El equipo lo pone el parámetro, no cada fila: una fila no puede colarse en otro equipo.
+  insert into public.ffcv_group_sanctions (
+    group_id, team_code, person_kind, person_name, sanctioned_on, matches_banned, reason
+  )
+  select p_group_id, p_team_code, f.person_kind, f.person_name, f.sanctioned_on,
+         f.matches_banned, f.reason
+  from jsonb_to_recordset(p_filas) as f(
+    person_kind text, person_name text, sanctioned_on date, matches_banned integer,
+    reason text
+  );
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
+comment on function public.ffcv_sustituir_sanciones(uuid, text, jsonb) is
+  'Sustituye las sanciones de UN equipo (p_team_code) en un grupo: borra las suyas e '
+  'inserta p_filas, en la misma transaccion; las de otros equipos no se tocan. Con '
+  'p_filas vacio LANZA (22023) y no toca nada. SECURITY INVOKER: solo superadmin.';
+
+revoke all on function public.ffcv_sustituir_sanciones(uuid, text, jsonb) from public;
+grant execute on function public.ffcv_sustituir_sanciones(uuid, text, jsonb) to authenticated;
 
 -- ── RLS ──────────────────────────────────────────────────────────────────────────────
 alter table public.ffcv_groups          enable row level security;
 alter table public.ffcv_group_matches   enable row level security;
 alter table public.ffcv_group_standings enable row level security;
+alter table public.ffcv_group_sanctions enable row level security;
 
 create policy ffcv_groups_select on public.ffcv_groups
   for select to authenticated using (public.user_can_read_ffcv_group(id));
@@ -258,7 +357,15 @@ create policy ffcv_group_standings_insert_superadmin on public.ffcv_group_standi
 create policy ffcv_group_standings_delete_superadmin on public.ffcv_group_standings
   for delete to authenticated using (public.is_superadmin());
 
+create policy ffcv_group_sanctions_select on public.ffcv_group_sanctions
+  for select to authenticated using (public.user_can_read_ffcv_group(group_id));
+create policy ffcv_group_sanctions_insert_superadmin on public.ffcv_group_sanctions
+  for insert to authenticated with check (public.is_superadmin());
+create policy ffcv_group_sanctions_delete_superadmin on public.ffcv_group_sanctions
+  for delete to authenticated using (public.is_superadmin());
+
 -- Sin nada para anon: ni grant ni policy.
 revoke all on public.ffcv_groups          from anon;
 revoke all on public.ffcv_group_matches   from anon;
 revoke all on public.ffcv_group_standings from anon;
+revoke all on public.ffcv_group_sanctions from anon;

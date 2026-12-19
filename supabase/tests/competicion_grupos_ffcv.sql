@@ -1,4 +1,4 @@
--- Competición: los grupos de la FFCV, sus partidos y su clasificación.
+-- Competición: los grupos de la FFCV, sus partidos, su clasificación y las sanciones.
 -- Verifica la migración 20261136000000_competicion_grupos_ffcv.sql.
 --
 -- Convención del repo: BEGIN/ROLLBACK; asserts con DO + raise 'FAIL[...]'; el actor se
@@ -13,21 +13,26 @@
 -- uno de ellos vería G.
 --
 -- Casos:
---   T1. CONTROL POSITIVO de escritura: el superadmin crea G y G2, un partido jugado de G y
---       su clasificación con `ffcv_sustituir_clasificacion` → 1 / 1 / 2 filas.
---   T2. Club A lee G, su partido y su clasificación, con CADA rol que lo ve: director,
---       familia (rol `jugador`) y seguidor del club (sin membership) → 1 / 1 / 2.
+--   T1. CONTROL POSITIVO de escritura: el superadmin crea G y G2, un partido jugado de G,
+--       su clasificación (2 filas) y sanciones de dos equipos de G (2 del 9001, 1 del 9100).
+--   T2. Club A lee G, su partido, su clasificación y sus sanciones, con CADA rol que lo ve:
+--       director, familia (rol `jugador`) y seguidor del club (sin membership) → 1/1/2/3.
 --   T3. Club B (otro grupo) y club C (otra temporada) leen 0 de G. Antes, cada uno lee SU
 --       grupo cuando lo hay (B lee G2: 1), para que su 0 en G no sea un rol roto; y desde
 --       postgres se afirma que las filas de G existen.
 --   T4. Un usuario sin club no lee nada (0) y `anon` no tiene privilegios.
---   T5. El director de A no escribe: crear grupo, crear partido, actualizar partido y
---       sustituir la clasificación → 42501; la clasificación sigue intacta (2).
+--   T5. El director de A no escribe: crear grupo, crear partido, actualizar partido,
+--       sustituir la clasificación y sustituir sanciones → 42501; todo sigue intacto.
 --   T6. Nadie borra partidos: ni el superadmin (sin policy de DELETE → 0 filas; el partido
 --       sigue).
---   T7. Sustituir la clasificación borra la anterior entera: de 2 filas a 1, la nueva.
+--   T7. CERO FILAS NO BORRA (decisión de Jose, 19-12): sustituir la clasificación o las
+--       sanciones con un array vacío → 22023, y lo que había sigue entero.
+--       Sustituir de verdad: la clasificación pasa de 2 filas a 1, la nueva; las sanciones
+--       del 9001 pasan de 2 a 1 y las del 9100 (mismo grupo) siguen con 1. El equipo lo pone
+--       el parámetro: una fila que diga otro `team_code` cae en el del parámetro.
 --   T8. Los CHECK: un gol sin el otro, «jugado» sin resultado, jornada 0, hora sin fecha,
---       estado desconocido, posición 0, recuento negativo → 23514; acta repetida en el
+--       estado desconocido, posición 0, recuento negativo, sancionado que no es jugador,
+--       entrenador ni delegado, sanción de 0 partidos → 23514; acta repetida en el
 --       grupo, posición repetida y código de equipo repetido → 23505; puntos NEGATIVOS
 --       entran (sanción federativa).
 \ir helpers/auth_users.sql
@@ -106,7 +111,16 @@ begin
   ]'::jsonb) into n;
   if n <> 2 then raise exception 'FAIL[T1]: la clasificación debía entrar con 2 filas (devolvió %)', n; end if;
 
-  raise notice 'T1 ok: el superadmin crea 2 grupos, sus partidos y una clasificación de 2';
+  select public.ffcv_sustituir_sanciones('c0e60000-0000-4000-8000-000000000001', '9001', '[
+    {"person_kind":"jugador","person_name":"Jugador Uno","sanctioned_on":"2026-09-21","matches_banned":1,"reason":"Doble amarilla"},
+    {"person_kind":"entrenador","person_name":"Míster Dos"}
+  ]'::jsonb) into n;
+  if n <> 2 then raise exception 'FAIL[T1]: las sanciones del 9001 debían entrar con 2 filas (devolvió %)', n; end if;
+  select public.ffcv_sustituir_sanciones('c0e60000-0000-4000-8000-000000000001', '9100',
+    '[{"person_kind":"delegado","person_name":"Delegado Rival"}]'::jsonb) into n;
+  if n <> 1 then raise exception 'FAIL[T1]: la sanción del 9100 debía entrar (devolvió %)', n; end if;
+
+  raise notice 'T1 ok: el superadmin crea 2 grupos, sus partidos, una clasificación de 2 y 3 sanciones';
 end $$;
 
 -- ══════════ T2 · club A lee G con cada rol que lo ve ══════════
@@ -114,7 +128,7 @@ do $$
 declare
   v_actor text;
   v_nombre text;
-  ng int; nm int; ns int;
+  ng int; nm int; ns int; nx int;
 begin
   for v_actor, v_nombre in values
     ('c0e00000-0000-4000-8000-000000000002', 'director'),
@@ -126,11 +140,12 @@ begin
     select count(*) into ng from public.ffcv_groups where id = 'c0e60000-0000-4000-8000-000000000001';
     select count(*) into nm from public.ffcv_group_matches where group_id = 'c0e60000-0000-4000-8000-000000000001';
     select count(*) into ns from public.ffcv_group_standings where group_id = 'c0e60000-0000-4000-8000-000000000001';
-    if (ng, nm, ns) is distinct from (1, 1, 2) then
-      raise exception 'FAIL[T2]: el % del club A debía leer G (grupo/partidos/clasif = %/%/%, esperado 1/1/2)',
-        v_nombre, ng, nm, ns;
+    select count(*) into nx from public.ffcv_group_sanctions where group_id = 'c0e60000-0000-4000-8000-000000000001';
+    if (ng, nm, ns, nx) is distinct from (1, 1, 2, 3) then
+      raise exception 'FAIL[T2]: club A, como %, debía leer G (grupo/partidos/clasif/sanciones = %/%/%/%, esperado 1/1/2/3)',
+        v_nombre, ng, nm, ns, nx;
     end if;
-    raise notice 'T2 ok: el % del club A lee G (1/1/2)', v_nombre;
+    raise notice 'T2 ok: club A, como %, lee G (1/1/2/3)', v_nombre;
   end loop;
 end $$;
 
@@ -150,7 +165,9 @@ begin
   if n <> 0 then raise exception 'FAIL[T3]: el director de B ve los partidos de G (filas=%)', n; end if;
   select count(*) into n from public.ffcv_group_standings where group_id = 'c0e60000-0000-4000-8000-000000000001';
   if n <> 0 then raise exception 'FAIL[T3]: el director de B ve la clasificación de G (filas=%)', n; end if;
-  raise notice 'T3 ok: el director de B lee G2 (1) y nada de G (0/0/0)';
+  select count(*) into n from public.ffcv_group_sanctions where group_id = 'c0e60000-0000-4000-8000-000000000001';
+  if n <> 0 then raise exception 'FAIL[T3]: el director de B ve las sanciones de G (filas=%)', n; end if;
+  raise notice 'T3 ok: el director de B lee G2 (1) y nada de G (0/0/0/0)';
 end $$;
 
 set local "request.jwt.claims" = '{"sub":"c0e00000-0000-4000-8000-000000000006","role":"authenticated"}';
@@ -168,20 +185,23 @@ begin
   if n <> 0 then raise exception 'FAIL[T3]: el director de C ve partidos (filas=%)', n; end if;
   select count(*) into n from public.ffcv_group_standings;
   if n <> 0 then raise exception 'FAIL[T3]: el director de C ve clasificación (filas=%)', n; end if;
+  select count(*) into n from public.ffcv_group_sanctions;
+  if n <> 0 then raise exception 'FAIL[T3]: el director de C ve sanciones (filas=%)', n; end if;
   raise notice 'T3 ok: el director de C (otra temporada) ve su equipo y ningún grupo';
 end $$;
 
 reset role;
 do $$
-declare ng int; nm int; ns int;
+declare ng int; nm int; ns int; nx int;
 begin
   select count(*) into ng from public.ffcv_groups where id = 'c0e60000-0000-4000-8000-000000000001';
   select count(*) into nm from public.ffcv_group_matches where group_id = 'c0e60000-0000-4000-8000-000000000001';
   select count(*) into ns from public.ffcv_group_standings where group_id = 'c0e60000-0000-4000-8000-000000000001';
-  if (ng, nm, ns) is distinct from (1, 1, 2) then
-    raise exception 'FAIL[T3]: las filas de G tenían que existir para que los 0 signifiquen algo (%/%/%)', ng, nm, ns;
+  select count(*) into nx from public.ffcv_group_sanctions where group_id = 'c0e60000-0000-4000-8000-000000000001';
+  if (ng, nm, ns, nx) is distinct from (1, 1, 2, 3) then
+    raise exception 'FAIL[T3]: las filas de G tenían que existir para que los 0 signifiquen algo (%/%/%/%)', ng, nm, ns, nx;
   end if;
-  raise notice 'T3 ok: y las filas de G existen (1/1/2)';
+  raise notice 'T3 ok: y las filas de G existen (1/1/2/3)';
 end $$;
 
 -- ══════════ T4 · sin club, nada; anon, sin privilegios ══════════
@@ -193,7 +213,8 @@ declare n int;
 begin
   select (select count(*) from public.ffcv_groups)
        + (select count(*) from public.ffcv_group_matches)
-       + (select count(*) from public.ffcv_group_standings) into n;
+       + (select count(*) from public.ffcv_group_standings)
+       + (select count(*) from public.ffcv_group_sanctions) into n;
   if n <> 0 then raise exception 'FAIL[T4]: un usuario sin club lee filas de la competición (%)', n; end if;
   raise notice 'T4 ok: un usuario sin club no lee nada';
 end $$;
@@ -202,12 +223,12 @@ reset role;
 do $$
 declare v_tabla text;
 begin
-  foreach v_tabla in array array['ffcv_groups', 'ffcv_group_matches', 'ffcv_group_standings'] loop
+  foreach v_tabla in array array['ffcv_groups', 'ffcv_group_matches', 'ffcv_group_standings', 'ffcv_group_sanctions'] loop
     if has_table_privilege('anon', 'public.' || v_tabla, 'select, insert, update, delete') then
       raise exception 'FAIL[T4]: anon tiene privilegios sobre %', v_tabla;
     end if;
   end loop;
-  raise notice 'T4 ok: anon sin privilegios en las tres tablas';
+  raise notice 'T4 ok: anon sin privilegios en las cuatro tablas';
 end $$;
 
 -- ══════════ T5 · el director de A no escribe ══════════
@@ -246,6 +267,14 @@ begin
   exception when insufficient_privilege then
     raise notice 'T5 ok: el director no sustituye la clasificación (42501)';
   end;
+
+  begin
+    perform public.ffcv_sustituir_sanciones('c0e60000-0000-4000-8000-000000000001', '9001',
+      '[{"person_kind":"jugador","person_name":"Otro"}]'::jsonb);
+    raise exception 'FAIL[T5]: el director ha sustituido las sanciones';
+  exception when insufficient_privilege then
+    raise notice 'T5 ok: el director no sustituye las sanciones (42501)';
+  end;
 end $$;
 
 reset role;
@@ -258,7 +287,12 @@ begin
   end if;
   select home_goals into g from public.ffcv_group_matches where acta_code = '7001';
   if g is distinct from 2 then raise exception 'FAIL[T5]: el resultado cambió (local=%)', g; end if;
-  raise notice 'T5 ok: la clasificación sigue con 2 filas y el resultado con 2-1';
+  select count(*) into n from public.ffcv_group_sanctions
+   where group_id = 'c0e60000-0000-4000-8000-000000000001' and team_code = '9001';
+  if n <> 2 then
+    raise exception 'FAIL[T5]: la llamada fallida del director tocó las sanciones (filas=%, esperado 2)', n;
+  end if;
+  raise notice 'T5 ok: la clasificación sigue con 2 filas, el resultado con 2-1 y las sanciones con 2';
 end $$;
 
 -- ══════════ T6 · nadie borra partidos, ni el superadmin ══════════
@@ -276,10 +310,30 @@ begin
   raise notice 'T6 ok: DELETE de partidos no borra nada (0) y el partido sigue';
 end $$;
 
--- ══════════ T7 · sustituir borra la clasificación anterior entera ══════════
+-- ══════════ T7 · cero filas no borra; sustituir de verdad, sí ══════════
 do $$
-declare n int; v_nombre text;
+declare n int; v_nombre text; v_kind text;
 begin
+  begin
+    perform public.ffcv_sustituir_clasificacion('c0e60000-0000-4000-8000-000000000001', '[]'::jsonb);
+    raise exception 'FAIL[T7]: una clasificación vacía se ha aceptado';
+  exception when invalid_parameter_value then
+    raise notice 'T7 ok: clasificación vacía rechazada (22023)';
+  end;
+  select count(*) into n from public.ffcv_group_standings where group_id = 'c0e60000-0000-4000-8000-000000000001';
+  if n <> 2 then raise exception 'FAIL[T7]: la clasificación vacía borró filas (quedan %, esperado 2)', n; end if;
+
+  begin
+    perform public.ffcv_sustituir_sanciones('c0e60000-0000-4000-8000-000000000001', '9001', '[]'::jsonb);
+    raise exception 'FAIL[T7]: unas sanciones vacías se han aceptado';
+  exception when invalid_parameter_value then
+    raise notice 'T7 ok: sanciones vacías rechazadas (22023)';
+  end;
+  select count(*) into n from public.ffcv_group_sanctions
+   where group_id = 'c0e60000-0000-4000-8000-000000000001' and team_code = '9001';
+  if n <> 2 then raise exception 'FAIL[T7]: las sanciones vacías borraron filas (quedan %, esperado 2)', n; end if;
+  raise notice 'T7 ok: y lo que había sigue (clasificación 2, sanciones 2)';
+
   select public.ffcv_sustituir_clasificacion('c0e60000-0000-4000-8000-000000000001',
     '[{"position":1,"team_code":"9100","team_name":"Rival","played":2,"won":1,"drawn":0,"lost":1,"goals_for":3,"goals_against":2,"points":3}]'::jsonb)
     into n;
@@ -291,7 +345,23 @@ begin
   if v_nombre is distinct from 'Rival' then
     raise exception 'FAIL[T7]: la fila que queda no es la nueva (%)', v_nombre;
   end if;
-  raise notice 'T7 ok: de 2 filas a 1, la nueva';
+  raise notice 'T7 ok: la clasificación pasa de 2 filas a 1, la nueva';
+
+  -- La fila dice 9100, pero el equipo lo pone el parámetro (9001).
+  select public.ffcv_sustituir_sanciones('c0e60000-0000-4000-8000-000000000001', '9001',
+    '[{"team_code":"9100","person_kind":"delegado","person_name":"Delegado Nuevo"}]'::jsonb) into n;
+  if n <> 1 then raise exception 'FAIL[T7]: debía insertar 1 sanción (devolvió %)', n; end if;
+  select count(*), max(person_kind) into n, v_kind from public.ffcv_group_sanctions
+   where group_id = 'c0e60000-0000-4000-8000-000000000001' and team_code = '9001';
+  if n <> 1 or v_kind is distinct from 'delegado' then
+    raise exception 'FAIL[T7]: el 9001 debía quedar con 1 sanción, la nueva (filas=%, tipo=%)', n, v_kind;
+  end if;
+  select count(*) into n from public.ffcv_group_sanctions
+   where group_id = 'c0e60000-0000-4000-8000-000000000001' and team_code = '9100';
+  if n <> 1 then
+    raise exception 'FAIL[T7]: sustituir las del 9001 tocó las del 9100 (filas=%, esperado 1)', n;
+  end if;
+  raise notice 'T7 ok: las sanciones del 9001 pasan de 2 a 1 y las del 9100 siguen con 1';
 end $$;
 
 -- ══════════ T8 · los CHECK y las claves, con el superadmin ══════════
@@ -321,7 +391,13 @@ begin
         values ('c0e60000-0000-4000-8000-000000000002', 0, 'X', 0, 0, 0, 0, 0, 0, 0)$q$),
     ('recuento negativo',
      $q$insert into public.ffcv_group_standings (group_id, position, team_name, played, won, drawn, lost, goals_for, goals_against, points)
-        values ('c0e60000-0000-4000-8000-000000000002', 5, 'X', -1, 0, 0, 0, 0, 0, 0)$q$)
+        values ('c0e60000-0000-4000-8000-000000000002', 5, 'X', -1, 0, 0, 0, 0, 0, 0)$q$),
+    ('un sancionado que no es jugador, entrenador ni delegado',
+     $q$insert into public.ffcv_group_sanctions (group_id, team_code, person_kind, person_name)
+        values ('c0e60000-0000-4000-8000-000000000001', '9001', 'utillero', 'X')$q$),
+    ('una sanción de 0 partidos',
+     $q$insert into public.ffcv_group_sanctions (group_id, team_code, person_kind, person_name, matches_banned)
+        values ('c0e60000-0000-4000-8000-000000000001', '9001', 'jugador', 'X', 0)$q$)
   loop
     begin
       execute v_sql;
