@@ -15,6 +15,7 @@ import {
   type PlayerSpectator,
 } from '@misterfc/core';
 import { supabase } from '@/lib/supabase';
+import { whilePending } from '@/lib/while-pending';
 import { useApp } from '@/auth/context';
 import { useActivePlayer } from '@/auth/active-player';
 import { useCached } from '@/data/use-cached';
@@ -51,10 +52,13 @@ export function SeguidoresScreen() {
   const onRevoke = useCallback(
     async (spectatorProfileId: string) => {
       if (!online || !playerId) return; // write-guard
-      setBusy(spectatorProfileId);
-      const res = await removeSpectatorFromClient(supabase, playerId, spectatorProfileId);
-      setBusy(null);
-      if ('ok' in res) refresh();
+      await whilePending(
+        (on) => setBusy(on ? spectatorProfileId : null),
+        async () => {
+          const res = await removeSpectatorFromClient(supabase, playerId, spectatorProfileId);
+          if ('ok' in res) await refresh();
+        },
+      );
     },
     [online, playerId, refresh],
   );

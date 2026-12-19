@@ -43,7 +43,9 @@ export function DireccionSupresionesScreen() {
         const j = (await r.json().catch(() => ({}))) as { error?: string };
         Alert.alert(t('dir_sup.error'), j.error ?? String(r.status));
       } else {
-        refresh();
+        // Punto 10: `busy` se suelta en el `finally` de abajo, cuando la lista YA
+        // enseña el resultado.
+        await refresh();
       }
     } catch {
       Alert.alert(t('dir_sup.error'), t('dir_sup.offline'));

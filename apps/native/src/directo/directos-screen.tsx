@@ -13,6 +13,7 @@ import {
   phaseShowsMinute,
 } from '@misterfc/core';
 import { supabase } from '@/lib/supabase';
+import { whilePending } from '@/lib/while-pending';
 import { useApp } from '@/auth/context';
 import { useCached } from '@/data/use-cached';
 import { useIsOnline } from '@/data/connectivity';
@@ -191,13 +192,16 @@ function FollowList({ clubId }: { clubId: string | null }) {
   const onToggle = useCallback(
     async (team: FollowableTeam) => {
       if (!online) return; // write-guard: sin red no se muta
-      setBusy(team.teamId);
-      const res = await setTeamFollowFromClient(supabase, team.teamId, !team.following);
-      setBusy(null);
-      if ('ok' in res) {
-        refresh();
-        void invalidateAfterWrite('setTeamFollow');
-      }
+      await whilePending(
+        (on) => setBusy(on ? team.teamId : null),
+        async () => {
+          const res = await setTeamFollowFromClient(supabase, team.teamId, !team.following);
+          if ('ok' in res) {
+            void invalidateAfterWrite('setTeamFollow');
+            await refresh();
+          }
+        },
+      );
     },
     [online, refresh],
   );

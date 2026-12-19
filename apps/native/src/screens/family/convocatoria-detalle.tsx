@@ -13,6 +13,7 @@ import {
   type SharedLineupView,
 } from '@misterfc/core';
 import { supabase } from '@/lib/supabase';
+import { whilePending } from '@/lib/while-pending';
 import { useApp } from '@/auth/context';
 import { useActivePlayer } from '@/auth/active-player';
 import { useCached } from '@/data/use-cached';
@@ -83,25 +84,25 @@ export function ConvocatoriaDetalleScreen({ eventId }: { eventId: string | null 
 
   async function respond(status: CallupResponseStatus) {
     if (!online || busy || !eventId || !playerId) return;
-    setBusy(true);
     setSaveState('idle');
-    const res = await respondCallupFromClient(supabase, {
-      event_id: eventId,
-      player_id: playerId,
-      status,
-      reason: null,
+    await whilePending(setBusy, async () => {
+      const res = await respondCallupFromClient(supabase, {
+        event_id: eventId,
+        player_id: playerId,
+        status,
+        reason: null,
+      });
+      if (res.ok) {
+        // La convocatoria deja de estar "pendiente": refresca inicio, listas y detalle.
+        void invalidateAfterWrite('respondCallup');
+        await refresh();
+        setSaveState('saved');
+      } else if (res.code === '42501' || res.noUser) {
+        setSaveState('forbidden');
+      } else {
+        setSaveState('error');
+      }
     });
-    setBusy(false);
-    if (res.ok) {
-      setSaveState('saved');
-      refresh();
-      // La convocatoria deja de estar "pendiente": refresca inicio, listas y detalle.
-      void invalidateAfterWrite('respondCallup');
-    } else if (res.code === '42501' || res.noUser) {
-      setSaveState('forbidden');
-    } else {
-      setSaveState('error');
-    }
   }
 
   const e = data.event;

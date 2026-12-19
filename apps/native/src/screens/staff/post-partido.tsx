@@ -22,6 +22,7 @@ import { useApp } from '@/auth/context';
 import { useCached } from '@/data/use-cached';
 import { useIsOnline } from '@/data/connectivity';
 import { invalidateAfterWrite } from '@/data/cache-resources';
+import { whilePending } from '@/lib/while-pending';
 import { OfflineBanner, LoadingScreen, EmptyState, ScreenTitle } from '@/ui/feedback';
 import { KeyboardScrollView } from '@/ui/keyboard';
 import { MatchPickerScreen } from '@/screens/staff/match-picker';
@@ -129,21 +130,25 @@ export function PostMatchScreen({ eventId }: { eventId: string | null }) {
         setErrorKey('post_partido.err_rating_required');
         return;
       }
-      setBusy(p.playerId);
       setErrorKey(null);
-      const r = await upsertEvaluationFromClient(supabase, {
-        event_id: eventId,
-        player_id: p.playerId,
-        rating: d.rating,
-        comment: d.comment.trim() === '' ? null : d.comment.trim(),
-        is_mvp: d.isMvp,
-      });
-      setBusy(null);
-      if (!r.ok) setErrorKey(errorKeyFor(r.error));
-      else {
-        refresh();
-        void invalidateAfterWrite('postMatch');
-      }
+      await whilePending(
+        (on) => setBusy(on ? p.playerId : null),
+        async () => {
+          const r = await upsertEvaluationFromClient(supabase, {
+            event_id: eventId,
+            player_id: p.playerId,
+            rating: d.rating,
+            comment: d.comment.trim() === '' ? null : d.comment.trim(),
+            is_mvp: d.isMvp,
+          });
+          if (!r.ok) {
+            setErrorKey(errorKeyFor(r.error));
+            return;
+          }
+          void invalidateAfterWrite('postMatch');
+          await refresh();
+        },
+      );
     },
     [eventId, editable, drafts, refresh],
   );
@@ -151,64 +156,80 @@ export function PostMatchScreen({ eventId }: { eventId: string | null }) {
   const removePlayer = useCallback(
     async (p: PostMatchPlayer) => {
       if (!eventId || !editable) return;
-      setBusy(p.playerId);
       setErrorKey(null);
-      const r = await deleteEvaluationFromClient(supabase, {
-        event_id: eventId,
-        player_id: p.playerId,
-      });
-      setBusy(null);
-      if (!r.ok) setErrorKey(errorKeyFor(r.error));
-      else {
-        refresh();
-        void invalidateAfterWrite('postMatch');
-      }
+      await whilePending(
+        (on) => setBusy(on ? p.playerId : null),
+        async () => {
+          const r = await deleteEvaluationFromClient(supabase, {
+            event_id: eventId,
+            player_id: p.playerId,
+          });
+          if (!r.ok) {
+            setErrorKey(errorKeyFor(r.error));
+            return;
+          }
+          void invalidateAfterWrite('postMatch');
+          await refresh();
+        },
+      );
     },
     [eventId, editable, refresh],
   );
 
   const saveTeam = useCallback(async () => {
     if (!eventId || !editable || teamDraft.rating == null) return;
-    setBusy('team');
     setErrorKey(null);
-    const r = await upsertTeamEvaluationFromClient(supabase, {
-      event_id: eventId,
-      rating: teamDraft.rating,
-      comment: teamDraft.comment.trim() === '' ? null : teamDraft.comment.trim(),
-    });
-    setBusy(null);
-    if (!r.ok) setErrorKey(errorKeyFor(r.error));
-    else {
-      refresh();
-      void invalidateAfterWrite('postMatch');
-    }
+    await whilePending(
+      (on) => setBusy(on ? 'team' : null),
+      async () => {
+        const r = await upsertTeamEvaluationFromClient(supabase, {
+          event_id: eventId,
+          rating: teamDraft.rating,
+          comment: teamDraft.comment.trim() === '' ? null : teamDraft.comment.trim(),
+        });
+        if (!r.ok) {
+          setErrorKey(errorKeyFor(r.error));
+          return;
+        }
+        void invalidateAfterWrite('postMatch');
+        await refresh();
+      },
+    );
   }, [eventId, editable, teamDraft, refresh]);
 
   const removeTeam = useCallback(async () => {
     if (!eventId || !editable) return;
-    setBusy('team');
     setErrorKey(null);
-    const r = await deleteTeamEvaluationFromClient(supabase, { event_id: eventId });
-    setBusy(null);
-    if (!r.ok) setErrorKey(errorKeyFor(r.error));
-    else {
-      refresh();
-      void invalidateAfterWrite('postMatch');
-    }
+    await whilePending(
+      (on) => setBusy(on ? 'team' : null),
+      async () => {
+        const r = await deleteTeamEvaluationFromClient(supabase, { event_id: eventId });
+        if (!r.ok) {
+          setErrorKey(errorKeyFor(r.error));
+          return;
+        }
+        void invalidateAfterWrite('postMatch');
+        await refresh();
+      },
+    );
   }, [eventId, editable, refresh]);
 
   const setStageDone = useCallback(
     async (done: boolean) => {
       if (!eventId || !editable) return;
-      setBusy('stage');
       setErrorKey(null);
-      const r = await setPostMatchDoneFromClient(supabase, { event_id: eventId, done });
-      setBusy(null);
-      if (!r.ok) setErrorKey(errorKeyFor(r.error));
-      else {
-        refresh();
-        void invalidateAfterWrite('postMatch');
-      }
+      await whilePending(
+        (on) => setBusy(on ? 'stage' : null),
+        async () => {
+          const r = await setPostMatchDoneFromClient(supabase, { event_id: eventId, done });
+          if (!r.ok) {
+            setErrorKey(errorKeyFor(r.error));
+            return;
+          }
+          void invalidateAfterWrite('postMatch');
+          await refresh();
+        },
+      );
     },
     [eventId, editable, refresh],
   );

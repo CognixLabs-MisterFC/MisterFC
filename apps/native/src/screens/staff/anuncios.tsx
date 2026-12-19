@@ -15,6 +15,7 @@ import {
   type TeamAnnouncementRow,
 } from '@misterfc/core';
 import { supabase } from '@/lib/supabase';
+import { whilePending } from '@/lib/while-pending';
 import { useApp } from '@/auth/context';
 import { useCached } from '@/data/use-cached';
 import { useIsOnline } from '@/data/connectivity';
@@ -79,42 +80,39 @@ export function TeamAnnouncementsScreen({
     const tt = title.trim();
     const bb = body.trim();
     if (!online || busy || !teamId || tt.length === 0 || bb.length === 0) return; // write-guard
-    setBusy(true);
     setError(null);
-    try {
-      if (editingId) {
-        // Editar: RLS directa, sin fan-out.
-        const res = await updateAnnouncementFromClient(supabase, editingId, {
-          title: tt,
-          body: bb,
-          pinned,
-        });
-        if ('error' in res) {
-          setError(t('anuncios_staff.save_error'));
-          setBusy(false);
-          return;
+    await whilePending(setBusy, async () => {
+      try {
+        if (editingId) {
+          // Editar: RLS directa, sin fan-out.
+          const res = await updateAnnouncementFromClient(supabase, editingId, {
+            title: tt,
+            body: bb,
+            pinned,
+          });
+          if ('error' in res) {
+            setError(t('anuncios_staff.save_error'));
+            return;
+          }
+        } else {
+          // Publicar: route handler (insert como usuario + fan-out service-role después).
+          const r = await callServerEndpoint('/api/announcements/publish', {
+            method: 'POST',
+            body: { teamId, title: tt, body: bb, pinned, locale: appLocale() },
+          });
+          if (!r.ok) {
+            setError(t('anuncios_staff.publish_error'));
+            return;
+          }
         }
-      } else {
-        // Publicar: route handler (insert como usuario + fan-out service-role después).
-        const r = await callServerEndpoint('/api/announcements/publish', {
-          method: 'POST',
-          body: { teamId, title: tt, body: bb, pinned, locale: appLocale() },
-        });
-        if (!r.ok) {
-          setError(t('anuncios_staff.publish_error'));
-          setBusy(false);
-          return;
-        }
+        // Anuncios: se ven en el inicio y home de familia + la lista de anuncios.
+        void invalidateAfterWrite('manageAnnouncement');
+        await refresh();
+        resetForm();
+      } catch {
+        setError(t('anuncios_staff.publish_error'));
       }
-      setBusy(false);
-      resetForm();
-      refresh();
-      // Anuncios: se ven en el inicio y home de familia + la lista de anuncios.
-      void invalidateAfterWrite('manageAnnouncement');
-    } catch {
-      setError(t('anuncios_staff.publish_error'));
-      setBusy(false);
-    }
+    });
   }, [title, body, pinned, online, busy, teamId, editingId, resetForm, refresh, t]);
 
   const confirmDelete = useCallback(
