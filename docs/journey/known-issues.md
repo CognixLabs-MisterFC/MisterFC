@@ -132,9 +132,13 @@ pgTAP, no un cambio de pantalla.
   el calendario entero del Benjamín A no entró. Desde la decisión del 13-10 (hora de
   relleno a las 9:00), `mapearPartido` (`packages/core/src/ffcv/calendario.ts`) la acepta, y
   el importador crearía el evento «Descansa - Benjamín A» el 01-11-2026.
-- **No medido**: si ese evento existe en producción. Depende de si el botón se lanzó con
-  el Benjamín A después del 13-10, y desde el 19-12 la API contesta 403. Para saberlo:
-  `select id, title from events where ffcv_match_code = '26562916'`.
+- **Medido y limpiado el 19-12-2026**: en producción había TRES, no uno —«Descansa -
+  Alevín C» (18-10-2026, acta 26571464), «Descansa - Benjamín A» (01-11-2026, acta 26562916)
+  y «Benjamín A - Descansa» (20-02-2027, acta 26563007)—. Ninguno tenía nada colgando (0
+  filas en las 20 tablas que apuntan a `events`, y su id no aparecía en ninguna otra tabla
+  de `public`). Jose autorizó borrarlos; ensayo con ROLLBACK, COMMIT y verificación en
+  frío: los eventos pasaron de 1757 a 1754 y no queda ningún «Descansa».
+- **Sigue abierto**: el botón viejo los vuelve a crear si se pulsa, hasta que salga.
 - **Por qué no se arregló ahí**: es el camino del botón viejo, que sale con la pantalla de
   `/platform`. Las dos fuentes nuevas (`ffcv/fuentes/`) ya lo filtran con `esDescanso`.
 
