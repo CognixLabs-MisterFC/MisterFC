@@ -5,20 +5,22 @@ import { cn } from '@/lib/utils';
 
 /**
  * Sub-nav de la consola de plataforma: Clubes (/platform) · Datos
- * (/platform/datos). `usePathname` de i18n devuelve la ruta SIN locale, así que
+ * (/platform/datos) · FFCV (/platform/ffcv). `usePathname` de i18n devuelve la ruta SIN locale, así que
  * basta comparar con las rutas canónicas. Solo lectura; el guard vive en el layout.
  */
 export function PlatformTabs({
   labels,
 }: {
-  labels: { clubs: string; data: string };
+  labels: { clubs: string; data: string; ffcv: string };
 }) {
   const pathname = usePathname();
   const onData = pathname.startsWith('/platform/datos');
+  const onFfcv = pathname.startsWith('/platform/ffcv');
 
   const tabs = [
-    { href: '/platform', label: labels.clubs, active: !onData },
+    { href: '/platform', label: labels.clubs, active: !onData && !onFfcv },
     { href: '/platform/datos', label: labels.data, active: onData },
+    { href: '/platform/ffcv', label: labels.ffcv, active: onFfcv },
   ] as const;
 
   return (

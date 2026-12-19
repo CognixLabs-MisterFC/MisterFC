@@ -67,19 +67,15 @@ export {
   JORNADA_MAX,
   JORNADA_MIN,
   COLUMNAS_DE_LA_FFCV,
-  cambiosDelPartido,
   filaDeEvento,
-  importarCalendarioDeEquipoFromClient,
-  importarEquipoConDireccionesFromClient,
   prepararImportacionFromClient,
-  importarCalendariosFromClient,
   leerEquiposDelClubFromClient,
   revisarPartido,
   veredictoDeEquipo,
   veredictoDeRespuesta,
 } from './importar';
 export type {
-  DepsImportacion,
+  ColumnaDeLaFfcv,
   EquipoParaImportar,
   EventoExistente,
   PartidoCambiado,
@@ -91,6 +87,33 @@ export type {
 } from './importar';
 
 export * from './fuentes/index';
+
+export {
+  COLUMNAS_DE_LA_SECCION,
+  CUBRE_DE_LA_FUENTE,
+  INTERRUMPIDA_TRAS_MS,
+  NOCHE_PROGRAMADA,
+  SECCIONES_QUE_ESCRIBEN,
+  SECCION_DA_DE_ALTA,
+  SOLO_POR_JUGAR,
+  aplicarPartidosFromClient,
+  cambiosDelParche,
+  esSeccionQueEscribe,
+  estadoFinal,
+  estadoParaPintar,
+  normalizarWebDelClub,
+  parcheDeLaFuente,
+  proximaProgramada,
+  seccionEjecutable,
+  sincronizarLoteFromClient,
+  sumaDelLote,
+} from './portal';
+export type {
+  EstadoDeDescarga,
+  OpcionesAplicar,
+  ResumenSincronizacion,
+  SeccionQueEscribe,
+} from './portal';
 
 export { permisoImportarFfcv } from './permiso';
 export type { ActorFfcv, PermisoFfcv } from './permiso';

@@ -19,7 +19,9 @@
  *   2. El fichero de la puerta pregunta `is_superadmin` y usa la regla de core.
  *   3. El fichero de la puerta NO lee el rol del club activo ni nombra los roles
  *      que antes pasaban. Esto es lo que impide el ejemplo de arriba.
- *   4. El botón del Calendario tampoco se decide por el rol.
+ *   4. El portal de /platform (que sustituye al botón de Calendario desde el
+ *      19-12-2026) cuelga del layout que exige superadmin, y la action que guarda
+ *      la fuente del club pregunta `is_superadmin` y no mira el rol.
  *
  * NO comprueba que la puerta sea correcta —eso lo hacen los tests de core—:
  * comprueba que nadie la vuelve a abrir al rol sin que un humano lo vea.
@@ -36,10 +38,13 @@ const fallos = [];
 
 /** La puerta: el ÚNICO sitio que decide si la importación sigue adelante. */
 const PUERTA = 'apps/web/src/lib/ffcv-importar.ts';
-/** El botón, que solo esconde (la puerta de verdad es PUERTA). */
-const BOTON = 'apps/web/src/app/[locale]/(authenticated)/calendario/page.tsx';
-/** Censo de rutas HTTP de la importación. Añadir una exige tocar este censo. */
-const RUTAS = ['preparar', 'importar-equipo'];
+/** La pantalla del portal: vive bajo /platform, cuyo layout exige superadmin. */
+const PORTAL = 'apps/web/src/app/[locale]/platform/ffcv/page.tsx';
+const LAYOUT = 'apps/web/src/app/[locale]/platform/layout.tsx';
+/** La action que guarda la fuente del club. */
+const ACCION = 'apps/web/src/app/[locale]/platform/ffcv/actions.ts';
+/** Censo de rutas HTTP del portal. Añadir una exige tocar este censo. */
+const RUTAS = ['iniciar', 'lote', 'terminar'];
 
 const leer = (rel) => {
   const p = join(RAIZ, rel);
@@ -92,23 +97,29 @@ for (const prohibido of ['activeClub.role', "'director'", "'admin_club'"]) {
   }
 }
 
-// ── 4. EL BOTÓN ──────────────────────────────────────────────────────────────
-const boton = sinComentarios(leer(BOTON));
-const lineaBoton = boton.split('\n').find((l) => l.includes('canImportFfcv ='));
-if (!lineaBoton) {
-  fallos.push(`${BOTON}: no se encuentra la asignación de canImportFfcv.`);
-} else if (!lineaBoton.includes('loadIsSuperadmin')) {
-  fallos.push(
-    `${BOTON}: canImportFfcv no sale de loadIsSuperadmin (es: ${lineaBoton.trim()}).`,
-  );
+// ── 4. EL PORTAL Y SU ACTION ─────────────────────────────────────────────────
+const portal = leer(PORTAL);
+const layout = sinComentarios(leer(LAYOUT));
+if (!layout.includes('requireSuperadmin(')) {
+  fallos.push(`${LAYOUT}: el layout de /platform ya no llama a requireSuperadmin.`);
+}
+const boton = sinComentarios(leer(ACCION));
+if (!boton.includes("rpc('is_superadmin')")) {
+  fallos.push(`${ACCION}: la action que guarda la fuente no pregunta is_superadmin().`);
+}
+for (const prohibido of ['activeClub', "'director'", "'admin_club'"]) {
+  if (boton.includes(prohibido)) {
+    fallos.push(`${ACCION}: aparece ${prohibido}. La fuente no se decide por el rol del club.`);
+  }
 }
 
 // ── CONTROL POSITIVO ─────────────────────────────────────────────────────────
 // Sin esto, un lector roto que devuelva '' deja pasar los cuatro bloques.
-if (puerta.length < 500 || boton.length < 500 || encontradas.length === 0) {
+if (puerta.length < 500 || boton.length < 500 || portal.length < 500 || encontradas.length === 0) {
   fallos.push(
     'CONTROL POSITIVO: el lector no ha leído los ficheros esperados ' +
-      `(puerta=${puerta.length} b, boton=${boton.length} b, rutas=${encontradas.length}). ` +
+      `(puerta=${puerta.length} b, action=${boton.length} b, portal=${portal.length} b, ` +
+      `rutas=${encontradas.length}). ` +
       'Los bloques de arriba NO han comprobado nada.',
   );
 }
@@ -126,5 +137,5 @@ if (fallos.length > 0) {
 }
 console.log(
   `[ffcv-superadmin] OK — ${encontradas.length} rutas censadas; la puerta pregunta ` +
-    'is_superadmin() y no mira el rol; el botón sale de loadIsSuperadmin.',
+    'is_superadmin() y no mira el rol; el portal cuelga de requireSuperadmin y su action pregunta is_superadmin().',
 );
