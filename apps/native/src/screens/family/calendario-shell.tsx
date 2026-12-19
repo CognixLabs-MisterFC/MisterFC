@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import type { Href } from 'expo-router';
 import type { CalendarEvent } from '@misterfc/core';
 import { CalendarioScreen } from '@/screens/family/calendario';
 import { CalendarTemporadaScreen } from '@/screens/family/calendario-temporada';
 import { useApp } from '@/auth/context';
 import { useTranslations } from '@/locale/provider';
 import { BRAND } from '@/theme';
+import { NewEventButton } from '@/calendario/new-event-button';
 import { familyEventTarget, type FamilyTarget } from '@/notifications/feed-target';
 
 type Tab = 'upcoming' | 'season';
@@ -27,11 +29,14 @@ export function CalendarShell({
   teamId = null,
   clubWide = false,
   teamFilter = false,
+  newEventHref = null,
 }: {
   eventTarget?: (ev: CalendarEvent) => FamilyTarget;
   teamId?: string | null;
   clubWide?: boolean;
   teamFilter?: boolean;
+  /** Punto 1 — ruta de «Nuevo evento»; null (familia) → sin botón. */
+  newEventHref?: Href | null;
 } = {}) {
   const t = useTranslations('');
   const { theme } = useApp();
@@ -53,6 +58,11 @@ export function CalendarShell({
           accent={accent}
           onPress={() => setTab('season')}
         />
+        {newEventHref ? (
+          <View className="ml-auto">
+            <NewEventButton href={newEventHref} accent={accent} />
+          </View>
+        ) : null}
       </View>
       <View className="flex-1">
         {tab === 'upcoming' ? (

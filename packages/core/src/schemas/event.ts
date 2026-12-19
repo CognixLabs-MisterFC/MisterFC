@@ -141,3 +141,56 @@ export type UpdateEventMode = (typeof updateEventModes)[number];
 
 export const deleteEventModes = ['single', 'this_and_future', 'series'] as const;
 export type DeleteEventMode = (typeof deleteEventModes)[number];
+
+/**
+ * Punto 1 (ronda de pruebas, 18/19-12-2026) — tipos que la APP deja crear. Sin
+ * `tournament`: el torneo tiene su propia alta (cabecera + 1er partido) en la web
+ * y no es «un evento suelto». Decisión de Jose, 19-12: «Sin Torneo, correcto».
+ */
+export const APP_EVENT_TYPES = [
+  'training',
+  'match',
+  'friendly',
+  'other',
+] as const satisfies readonly (typeof EVENT_TYPES)[number][];
+export type AppEventType = (typeof APP_EVENT_TYPES)[number];
+
+export type SingleTeamEventInput = EventInput & {
+  type: AppEventType;
+  target: { kind: 'team'; team_id: string };
+  recurrence_rule: null;
+};
+
+export type SingleTeamEventParse =
+  | { ok: true; data: SingleTeamEventInput }
+  | {
+      ok: false;
+      error: 'invalid_input' | 'not_team' | 'recurrence_not_allowed' | 'type_not_allowed';
+      detail?: string;
+    };
+
+/**
+ * Punto 1 — lo que acepta `/api/events/create` (la app): un evento SUELTO de UN
+ * equipo. Mismo `eventInputSchema` que la web (mismos mensajes) y, encima, tres
+ * recortes: destino equipo, sin repetición y sin torneo. Decisión de Jose, 18-12:
+ * «Empieza por un evento suelto de un equipo, sin repetición.»
+ */
+export function parseSingleTeamEventInput(raw: unknown): SingleTeamEventParse {
+  const parsed = eventInputSchema.safeParse(raw);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: 'invalid_input',
+      detail: parsed.error.issues[0]?.message,
+    };
+  }
+  const d = parsed.data;
+  if (d.target.kind !== 'team') return { ok: false, error: 'not_team' };
+  if (d.recurrence_rule !== null) {
+    return { ok: false, error: 'recurrence_not_allowed' };
+  }
+  if (!(APP_EVENT_TYPES as readonly string[]).includes(d.type)) {
+    return { ok: false, error: 'type_not_allowed' };
+  }
+  return { ok: true, data: d as SingleTeamEventInput };
+}

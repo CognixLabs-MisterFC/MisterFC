@@ -14,7 +14,6 @@ import {
   tournamentInputSchema,
   tournamentMatchInputSchema,
   TIMEZONE_OLA1,
-  zonedFields,
   type EventInput,
   type Occurrence,
   type HolidayOutcome,
@@ -26,6 +25,11 @@ import {
   unmarkHolidayWeb,
   decideEventApprovalWeb,
 } from '@/lib/holidays';
+import {
+  madridDateKey,
+  notifyApprovalRequested,
+  resolveSingleTrainingApproval,
+} from '@/lib/events-create';
 
 export type EventActionResult =
   | {
@@ -47,16 +51,6 @@ export type EventActionResult =
         | 'db';
       detail?: string;
     };
-
-/**
- * F14F-3 — clave de día local del club (Europe/Madrid) 'YYYY-MM-DD' para una
- * fecha, con el MISMO criterio que mark_holiday en BD (starts_at at time zone
- * 'Europe/Madrid')::date. zonedFields.month es 0-based.
- */
-function madridDateKey(d: Date): string {
-  const z = zonedFields(d, TZ);
-  return `${z.year}-${String(z.month + 1).padStart(2, '0')}-${String(z.day).padStart(2, '0')}`;
-}
 
 /**
  * F14F-3 — festivos del club que caen en el rango de las ocurrencias dadas,
@@ -169,41 +163,15 @@ export async function createEvent(
     }
   }
 
-  // F14F-4 — un training SUELTO (sin recurrencia) creado en un día FESTIVO queda
-  // PENDIENTE de aprobación de dirección. Si lo crea quien puede aprobar
-  // (admin/director), se crea APROBADO directo. Las series NO entran aquí (las
-  // salta F-3); los partidos y demás tipos tampoco. Solo el suelto de training.
-  let approvalCols: {
-    approval_status?: string;
-    approved_by?: string;
-    approved_at?: string;
-  } = {};
-  let pendingApproval = false;
-  if (!data.recurrence_rule && data.type === 'training') {
-    const key = madridDateKey(new Date(data.starts_at));
-    const { data: hol } = await supabase
-      .from('holidays')
-      .select('id')
-      .eq('club_id', clubId)
-      .eq('date', key)
-      .maybeSingle();
-    if (hol) {
-      const { data: isApprover } = await supabase.rpc(
-        'user_is_admin_or_director',
-        { p_club_id: clubId }
-      );
-      if (isApprover) {
-        approvalCols = {
-          approval_status: 'approved',
-          approved_by: user.id,
-          approved_at: new Date().toISOString(),
-        };
-      } else {
-        approvalCols = { approval_status: 'pending' };
-        pendingApproval = true;
-      }
-    }
-  }
+  // F14F-4 — un training SUELTO en día FESTIVO queda PENDIENTE de dirección (o
+  // aprobado si lo crea quien aprueba). Regla compartida con `/api/events/create`
+  // (la app) en `@/lib/events-create`.
+  const { approvalCols, pendingApproval } = await resolveSingleTrainingApproval(
+    supabase,
+    clubId,
+    user.id,
+    data,
+  );
 
   const parentInsert = {
     club_id: clubId,
@@ -1042,57 +1010,6 @@ export async function unmarkHoliday(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type ApprovalActionResult = ApprovalOutcome;
-
-/**
- * F14F-4 — avisa a la DIRECCIÓN (admin/director del club) de que hay un training
- * pendiente de aprobar. Deep-link al calendario, donde lo ven marcado y pueden
- * decidir (también en la cola de la home de dirección).
- */
-async function notifyApprovalRequested(
-  supabase: ReturnType<typeof createSupabaseServerClient>,
-  clubId: string,
-  ev: { event_id: string; team_id: string | null; title: string; starts_at: string },
-): Promise<void> {
-  const { data: mans } = await supabase
-    .from('memberships')
-    .select('profile_id')
-    .eq('club_id', clubId)
-    .in('role', ['admin_club', 'director']);
-  const recipients = Array.from(
-    new Set((mans ?? []).map((r) => r.profile_id).filter(Boolean)),
-  ) as string[];
-  if (recipients.length === 0) return;
-
-  const whenEs = new Date(ev.starts_at).toLocaleString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: TZ,
-  });
-  const { emitNotificationFanOut } = await import('@/lib/notify-bus');
-  await emitNotificationFanOut(
-    recipients.map((u) => ({ user_id: u })),
-    {
-      type: 'training_approval_requested',
-      in_app_payload: {
-        event_id: ev.event_id,
-        team_id: ev.team_id,
-        title: ev.title,
-        starts_at: ev.starts_at,
-        deep_link: '/calendario',
-      },
-      push_payload: {
-        title: `Entrenamiento en festivo por aprobar: ${ev.title}`,
-        body: whenEs,
-        deep_link: '/es/calendario',
-        tag: `training_approval_requested:${ev.event_id}`,
-      },
-      dedupe_base_prefix: `training_approval_requested:${ev.event_id}:${ev.starts_at}`,
-    },
-  );
-}
 
 /**
  * F14F-4 — aprueba/rechaza un training PENDIENTE en festivo. Wrapper cookie: delega

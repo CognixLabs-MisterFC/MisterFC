@@ -119,6 +119,25 @@ export const WRITE_INVALIDATIONS = {
    *  fin de periodo, reloj, finalizar, reabrir. NO cubre los eventos de marcador,
    *  que van por la cola offline (use-event-queue, intocable). */
   matchState: ['directo', 'directo-estado', 'spec-directo', 'directos', 'spec-directos'],
+  /** Punto 1 — crear un evento suelto de un equipo desde la app (staff o dirección):
+   *  los calendarios (agenda y temporada, en sus tres alcances), las portadas que
+   *  enseñan lo próximo y las listas que salen de los partidos y entrenos. Un entreno
+   *  en festivo queda pendiente → la cola de dirección (`dir-calendario`, `dir-inicio`). */
+  createEvent: [
+    'calendar',
+    'calendar-club',
+    'calendar-team',
+    'calendar-month',
+    'calendar-month-club',
+    'calendar-month-team',
+    'staff-home',
+    'staff-today-training',
+    'staff-season-matches',
+    'convocatorias-staff',
+    'directos',
+    'dir-inicio',
+    'dir-calendario',
+  ],
 } as const;
 
 export type WriteAction = keyof typeof WRITE_INVALIDATIONS;

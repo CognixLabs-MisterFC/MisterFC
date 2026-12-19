@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@misterfc/core": "workspace:*",
+    "@react-native-community/datetimepicker": "~9.1.0",
     "@sentry/react-native": "~7.11.0",
     "@supabase/supabase-js": "^2.106.2",
     "expo": "~57.0.8",

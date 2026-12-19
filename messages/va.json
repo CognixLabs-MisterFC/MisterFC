@@ -2259,6 +2259,22 @@
       "resumen_relleno": "{n} amb hora provisional (9:00), esperant que la FFCV la confirme",
       "aviso_repaso": "Actualitza la data, l’hora i el camp dels partits que ja existixen, perquè la FFCV els canvia cada setmana. El que escriviu en MisterFC —notes, convocatòries i assistència— no es toca.",
       "reintentar": "Reintentar els {n} que han fallat"
+    },
+    "app_new": {
+      "date": "Data",
+      "pick_date": "Triar data",
+      "pick_time": "Triar hora",
+      "no_end": "Sense hora de fi",
+      "no_teams": "No tens equips en què crear esdeveniments.",
+      "created": "Esdeveniment creat",
+      "offline": "No s'ha pogut enviar. Comprova la connexió i torna-ho a provar.",
+      "errors": {
+        "team_required": "Tria l'equip.",
+        "title_required": "Escriu un títol.",
+        "date_required": "Tria la data.",
+        "start_required": "Tria l'hora d'inici.",
+        "end_before_start": "L'hora de fi no pot ser anterior a la d'inici."
+      }
     }
   },
   "pdf": {

@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
+  APP_EVENT_TYPES,
   eventInputSchema,
+  parseSingleTeamEventInput,
   recurrenceRuleSchema,
 } from '../event';
+import { EVENT_TYPES } from '../../events/types';
 
 describe('recurrenceRuleSchema', () => {
   it('acepta input canónico semanal con count', () => {
@@ -152,5 +155,92 @@ describe('eventInputSchema', () => {
       },
     });
     expect(r.success).toBe(true);
+  });
+});
+
+describe('parseSingleTeamEventInput (punto 1: la app crea un evento suelto de un equipo)', () => {
+  const TEAM = '11111111-1111-4111-8111-111111111111';
+  const base = {
+    type: 'training',
+    target: { kind: 'team', team_id: TEAM },
+    title: 'Entreno',
+    starts_at: '2027-01-12T17:30:00.000Z',
+    ends_at: '2027-01-12T19:00:00.000Z',
+    all_day: false,
+    location_name: null,
+    location_address: null,
+    opponent_name: null,
+    notes: null,
+    recurrence_rule: null,
+  };
+
+  it('acepta un entreno suelto de un equipo', () => {
+    const r = parseSingleTeamEventInput(base);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.data.target).toEqual({ kind: 'team', team_id: TEAM });
+  });
+
+  it('acepta los cuatro tipos de la app; el rival solo en partido y amistoso', () => {
+    for (const type of APP_EVENT_TYPES) {
+      expect(parseSingleTeamEventInput({ ...base, type }).ok).toBe(true);
+    }
+    expect(
+      parseSingleTeamEventInput({ ...base, type: 'match', opponent_name: 'CD Rival' }).ok,
+    ).toBe(true);
+    expect(
+      parseSingleTeamEventInput({ ...base, type: 'other', opponent_name: 'CD Rival' }),
+    ).toEqual({
+      ok: false,
+      error: 'invalid_input',
+      detail: 'opponent_only_match_friendly',
+    });
+  });
+
+  it('los tipos de la app son todos los del modelo MENOS el torneo', () => {
+    expect([...APP_EVENT_TYPES].sort()).toEqual(
+      EVENT_TYPES.filter((x) => x !== 'tournament').sort(),
+    );
+    expect(parseSingleTeamEventInput({ ...base, type: 'tournament' })).toEqual({
+      ok: false,
+      error: 'type_not_allowed',
+    });
+  });
+
+  it('rechaza un destino que no es un equipo', () => {
+    expect(parseSingleTeamEventInput({ ...base, target: { kind: 'club' } })).toEqual({
+      ok: false,
+      error: 'not_team',
+    });
+    expect(
+      parseSingleTeamEventInput({
+        ...base,
+        target: { kind: 'category', category_id: TEAM },
+      }),
+    ).toEqual({ ok: false, error: 'not_team' });
+  });
+
+  it('rechaza la repetición', () => {
+    const r = parseSingleTeamEventInput({
+      ...base,
+      recurrence_rule: { freq: 'weekly', interval: 1, by_weekday: [1], count: 4 },
+    });
+    expect(r).toEqual({ ok: false, error: 'recurrence_not_allowed' });
+  });
+
+  it('el fin antes del inicio sale con el mismo mensaje que la web', () => {
+    const r = parseSingleTeamEventInput({
+      ...base,
+      ends_at: '2027-01-12T17:00:00.000Z',
+    });
+    expect(r).toEqual({
+      ok: false,
+      error: 'invalid_input',
+      detail: 'ends_at_before_starts_at',
+    });
+  });
+
+  it('una entrada que no es un objeto es invalid_input, no lanza', () => {
+    expect(parseSingleTeamEventInput(null).ok).toBe(false);
+    expect(parseSingleTeamEventInput('x').ok).toBe(false);
   });
 });
