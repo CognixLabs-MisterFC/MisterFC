@@ -10,7 +10,8 @@
 --       Sin él, los rechazos de T4–T6 podrían ser un grant roto y no la regla.
 --   T2. El DIRECTOR del mismo club no la ve (0 filas) aunque exista. La ausencia se
 --       afirma también desde postgres: la fila SÍ está.
---   T3. El director no puede elegir fuente: INSERT → 42501 (RLS).
+--   T3. El director no puede elegir fuente: INSERT → 42501 (RLS), en un club SIN fila,
+--       para que el rechazo no pueda venir de la clave primaria.
 --   T4. `web_club` sin URL → 23514. Una fuente que no puede leer nada.
 --   T5. La URL con ruta o en http:// → 23514. El lector le pone /partidos detrás.
 --   T6. Una fuente que no existe → 23514.
@@ -29,11 +30,16 @@ select pg_temp.new_test_user('f5c00000-0000-4000-8000-000000000001', 'ffcvsrc-su
 select pg_temp.new_test_user('f5c00000-0000-4000-8000-000000000002', 'ffcvsrc-director@test.local', '{"full_name":"Director"}'::jsonb);
 
 insert into public.clubs (id, name, slug) values
-  ('f5c10000-0000-4000-8000-0000000000c1', 'Club FFCVSRC', 'club-ffcvsrc');
+  ('f5c10000-0000-4000-8000-0000000000c1', 'Club FFCVSRC', 'club-ffcvsrc'),
+  -- C2 no tiene fuente: T3 intenta crearle una. En C1 ya hay fila (T1) y el INSERT del
+  -- director chocaría con la clave primaria aunque la RLS le dejara (medido con mutación).
+  ('f5c10000-0000-4000-8000-0000000000c2', 'Club FFCVSRC 2', 'club-ffcvsrc-2');
 
 insert into public.memberships (id, profile_id, club_id, role) values
   ('f5c20000-0000-4000-8000-000000000002', 'f5c00000-0000-4000-8000-000000000002',
-   'f5c10000-0000-4000-8000-0000000000c1', 'director');
+   'f5c10000-0000-4000-8000-0000000000c1', 'director'),
+  ('f5c20000-0000-4000-8000-000000000003', 'f5c00000-0000-4000-8000-000000000002',
+   'f5c10000-0000-4000-8000-0000000000c2', 'director');
 
 insert into public.platform_admins (profile_id) values ('f5c00000-0000-4000-8000-000000000001');
 
@@ -94,7 +100,7 @@ do $$
 begin
   begin
     insert into public.ffcv_club_sources (club_id, source)
-    values ('f5c10000-0000-4000-8000-0000000000c1', 'api_ffcv');
+    values ('f5c10000-0000-4000-8000-0000000000c2', 'api_ffcv');
     raise exception 'FAIL[T3]: el director ha podido elegir la fuente de la FFCV';
   exception when insufficient_privilege then
     raise notice 'T3 ok: el director no elige fuente (42501)';
