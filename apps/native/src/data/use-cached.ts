@@ -22,7 +22,8 @@ import { reportDataError } from '@/lib/report-error';
  *    familia en el detalle de una convocatoria cambiada en la web). Solo la
  *    enfocada, para no disparar N consultas de todas las pantallas montadas.
  *  - INVALIDACIÓN por escritura → recarga inmediata (ignora el intervalo mínimo).
- *  - `refresh()` fuerza una recarga (lo usa el polling de Directos).
+ *  - `refresh()` fuerza una recarga (lo usa el polling de Directos) y devuelve la
+ *    promesa: quien la espera sabe cuándo la pantalla ya enseña lo guardado.
  *
  * `fromCache=true` → datos guardados/obsoletos: la UI pinta el banner "sin
  * conexión". La KEY debe incluir el id del recurso (clubId, etc.) — norma O2-5.
@@ -41,7 +42,8 @@ export type CachedState<T> = {
   data: T | null;
   fromCache: boolean;
   loading: boolean;
-  refresh: () => void;
+  /** Se resuelve cuando la relectura ya está aplicada (nunca rechaza). */
+  refresh: () => Promise<void>;
 };
 
 export function useCached<T>(
@@ -157,9 +159,7 @@ export function useCached<T>(
     });
   }, [cacheKey, run]);
 
-  const refresh = useCallback(() => {
-    void run(keyRef.current, false);
-  }, [run]);
+  const refresh = useCallback(() => run(keyRef.current, false), [run]);
 
   return { data, fromCache, loading, refresh };
 }

@@ -15,6 +15,7 @@ import { OfflineBanner, LoadingScreen, ScreenTitle } from '@/ui/feedback';
 import { KeyboardScrollView } from '@/ui/keyboard';
 import { useTranslations } from '@/locale/provider';
 import { formatShortDateTime } from '@/lib/format-date';
+import { whilePending } from '@/lib/while-pending';
 import { BRAND } from '@/theme';
 
 type CalData = { holidays: HolidayInfo[]; pending: PendingApprovalItem[] };
@@ -75,34 +76,38 @@ export function DireccionCalendarioScreen() {
 
   const doMark = async () => {
     if (!canMark || !clubId) return;
-    setBusy(true);
-    const ok = await post('/api/holidays/mark', { clubId, date: date.trim(), reason: reason.trim() });
-    setBusy(false);
-    if (ok) {
-      setDate('');
-      setReason('');
-      refresh();
-    }
+    await whilePending(setBusy, async () => {
+      const ok = await post('/api/holidays/mark', {
+        clubId,
+        date: date.trim(),
+        reason: reason.trim(),
+      });
+      if (ok) {
+        await refresh();
+        setDate('');
+        setReason('');
+      }
+    });
   };
 
   const doUnmark = async (holidayId: string) => {
     if (!online || busy) return;
-    setBusy(true);
-    const ok = await post('/api/holidays/unmark', { holidayId });
-    setBusy(false);
-    if (ok) refresh();
+    await whilePending(setBusy, async () => {
+      const ok = await post('/api/holidays/unmark', { holidayId });
+      if (ok) await refresh();
+    });
   };
 
   const doDecide = async (eventId: string, approve: boolean, rej: string | null) => {
     if (!online || busy) return;
-    setBusy(true);
-    const ok = await post('/api/events/decide', { eventId, approve, reason: rej });
-    setBusy(false);
-    if (ok) {
-      setRejectingId(null);
-      setRejectReason('');
-      refresh();
-    }
+    await whilePending(setBusy, async () => {
+      const ok = await post('/api/events/decide', { eventId, approve, reason: rej });
+      if (ok) {
+        await refresh();
+        setRejectingId(null);
+        setRejectReason('');
+      }
+    });
   };
 
   if (loading) return <LoadingScreen />;

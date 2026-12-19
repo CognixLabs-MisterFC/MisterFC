@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import {
   adjustClockFromClient,
   buildMatchEventRow,
@@ -61,6 +61,7 @@ import { OfflineBanner, LoadingScreen, EmptyState, ScreenTitle } from '@/ui/feed
 import { KeyboardScrollView } from '@/ui/keyboard';
 import { useTranslations } from '@/locale/provider';
 import { formatShortDateTime } from '@/lib/format-date';
+import { whilePending } from '@/lib/while-pending';
 import { BRAND } from '@/theme';
 
 /** Eventos que se listan en el timeline (misma familia que B2). */
@@ -163,7 +164,10 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
   const userId = user?.id ?? null;
   const router = useRouter();
 
-  const [busy, setBusy] = useState(false);
+  // Punto 10 — QUÉ botón del reloj está en marcha (null = ninguno): ese enseña el
+  // spinner y todos quedan bloqueados hasta que la pantalla ya pinta lo guardado.
+  const [pending, setPending] = useState<string | null>(null);
+  const busy = pending !== null;
   const [errorKey, setErrorKey] = useState<string | null>(null);
   // Hoja de corrección: qué fila se está corrigiendo, y su propio busy/error (los del
   // reloj son otros: un fallo al corregir no debe pintar un error del cronómetro).
@@ -208,6 +212,7 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
 
   const run = useCallback(
     async (
+      key: string,
       fn: (
         sb: typeof supabase,
         input: unknown,
@@ -215,15 +220,19 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
       input: unknown,
     ) => {
       if (!eventId || !editable) return;
-      setBusy(true);
       setErrorKey(null);
-      const r = await fn(supabase, input);
-      setBusy(false);
-      if (!r.ok) setErrorKey(errorKeyFor(r.error));
-      else {
-        refresh(); // refleja lo GUARDADO
-        void invalidateAfterWrite('matchState');
-      }
+      await whilePending(
+        (on) => setPending(on ? key : null),
+        async () => {
+          const r = await fn(supabase, input);
+          if (!r.ok) {
+            setErrorKey(errorKeyFor(r.error));
+            return;
+          }
+          void invalidateAfterWrite('matchState');
+          await refresh(); // refleja lo GUARDADO antes de soltar el botón
+        },
+      );
     },
     [eventId, editable, refresh],
   );
@@ -357,19 +366,20 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
   });
 
   const correccion = async (fn: () => Promise<EventEditOutcome>) => {
-    setEditBusy(true);
     setEditError(null);
-    const r = await fn();
-    setEditBusy(false);
-    if (!r.ok) {
-      setEditError(editErrorKeyFor(r.error));
-      return;
-    }
-    // La fila cambió en el servidor: se vuelve a leer en vez de parchear en local (el
-    // timeline y el marcador se DERIVAN de los eventos, no se sincronizan).
-    setEditing(null);
-    setAdding(null);
-    await refresh();
+    await whilePending(setEditBusy, async () => {
+      const r = await fn();
+      if (!r.ok) {
+        setEditError(editErrorKeyFor(r.error));
+        return;
+      }
+      // La fila cambió en el servidor: se vuelve a leer en vez de parchear en local (el
+      // timeline y el marcador se DERIVAN de los eventos, no se sincronizan). La hoja se
+      // cierra cuando la relectura ya llegó: así no se ve un instante la fila vieja.
+      await refresh();
+      setEditing(null);
+      setAdding(null);
+    });
   };
 
   const onDeleteEvent = (rowId: string) =>
@@ -494,7 +504,8 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
               label={t('directo_control.start_match')}
               accent={accent}
               disabled={!editable}
-              onPress={() => run(startMatchFromClient, ref)}
+              pending={pending === 'start'}
+              onPress={() => run('start', startMatchFromClient, ref)}
               primary
             />
           ) : null}
@@ -506,8 +517,12 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
                   label={t('directo_control.start_next', { period: periodLabel(next.period) })}
                   accent={accent}
                   disabled={!editable}
+                  pending={pending === 'next'}
                   onPress={() =>
-                    run(startNextPeriodFromClient, { event_id: eventId, period: next.period })
+                    run('next', startNextPeriodFromClient, {
+                      event_id: eventId,
+                      period: next.period,
+                    })
                   }
                   primary
                 />
@@ -516,14 +531,16 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
                   label={t('directo_control.pause')}
                   accent={accent}
                   disabled={!editable}
-                  onPress={() => run(pauseClockFromClient, ref)}
+                  pending={pending === 'pause'}
+                  onPress={() => run('pause', pauseClockFromClient, ref)}
                 />
               ) : cur && !cur.ended ? (
                 <Btn
                   label={t('directo_control.resume')}
                   accent={accent}
                   disabled={!editable}
-                  onPress={() => run(resumeClockFromClient, ref)}
+                  pending={pending === 'resume'}
+                  onPress={() => run('resume', resumeClockFromClient, ref)}
                   primary
                 />
               ) : null}
@@ -534,7 +551,8 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
                     label={t('directo_control.end_period')}
                     accent={accent}
                     disabled={!editable}
-                    onPress={() => run(endPeriodFromClient, ref)}
+                    pending={pending === 'end'}
+                    onPress={() => run('end', endPeriodFromClient, ref)}
                   />
                   <View className="flex-row items-center justify-center gap-2">
                     <Text className="text-xs text-zinc-400">{t('directo_control.adjust')}</Text>
@@ -543,7 +561,10 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
                         key={d}
                         disabled={!editable}
                         onPress={() =>
-                          run(adjustClockFromClient, { event_id: eventId, delta_seconds: d })
+                          run('adjust', adjustClockFromClient, {
+                            event_id: eventId,
+                            delta_seconds: d,
+                          })
                         }
                         className="rounded-lg border border-zinc-200 px-2.5 py-1.5 active:opacity-70"
                         style={{ opacity: editable ? 1 : 0.4 }}
@@ -562,7 +583,8 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
                   label={t('directo_control.finish')}
                   accent={accent}
                   disabled={!editable}
-                  onPress={() => run(finishMatchFromClient, ref)}
+                  pending={pending === 'finish'}
+                  onPress={() => run('finish', finishMatchFromClient, ref)}
                   danger
                 />
               ) : null}
@@ -598,7 +620,8 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
                 label={t('directo_control.reopen')}
                 confirmLabel={t('directo_control.reopen_confirm')}
                 disabled={!editable}
-                onConfirm={() => run(reopenMatchFromClient, ref)}
+                pending={pending === 'reopen'}
+                onConfirm={() => run('reopen', reopenMatchFromClient, ref)}
               />
             </>
           ) : null}
@@ -864,6 +887,7 @@ function Btn({
   onPress,
   primary,
   danger,
+  pending = false,
 }: {
   label: string;
   accent: string;
@@ -871,20 +895,24 @@ function Btn({
   onPress: () => void;
   primary?: boolean;
   danger?: boolean;
+  /** Punto 10: este es el botón pulsado y aún no se ve su resultado. */
+  pending?: boolean;
 }) {
   const bg = danger ? '#dc2626' : primary ? accent : undefined;
   return (
     <Pressable
       disabled={disabled}
       onPress={onPress}
-      className="rounded-xl px-4 py-3 active:opacity-70"
+      className="flex-row items-center justify-center gap-2 rounded-xl px-4 py-3 active:opacity-70"
       style={{
         backgroundColor: bg,
         borderWidth: bg ? 0 : 1,
         borderColor: '#e4e4e7',
-        opacity: disabled ? 0.4 : 1,
+        // El pulsado no se apaga: es el que enseña el spinner.
+        opacity: disabled && !pending ? 0.4 : 1,
       }}
     >
+      {pending ? <ActivityIndicator size="small" color={bg ? '#ffffff' : '#0F1B2E'} /> : null}
       <Text className={`text-center text-sm font-semibold ${bg ? 'text-white' : 'text-[#0F1B2E]'}`}>
         {label}
       </Text>
@@ -898,11 +926,13 @@ function ConfirmBtn({
   confirmLabel,
   disabled,
   onConfirm,
+  pending = false,
 }: {
   label: string;
   confirmLabel: string;
   disabled: boolean;
   onConfirm: () => void;
+  pending?: boolean;
 }) {
   const [armed, setArmed] = useState(false);
   return (
@@ -916,14 +946,15 @@ function ConfirmBtn({
           setArmed(true);
         }
       }}
-      className="rounded-xl px-4 py-3 active:opacity-70"
+      className="flex-row items-center justify-center gap-2 rounded-xl px-4 py-3 active:opacity-70"
       style={{
         borderWidth: 1,
         borderColor: armed ? '#dc2626' : '#e4e4e7',
         backgroundColor: armed ? 'rgba(220,38,38,0.08)' : undefined,
-        opacity: disabled ? 0.4 : 1,
+        opacity: disabled && !pending ? 0.4 : 1,
       }}
     >
+      {pending ? <ActivityIndicator size="small" color="#0F1B2E" /> : null}
       <Text
         className={`text-center text-sm font-semibold ${armed ? 'text-red-600' : 'text-[#0F1B2E]'}`}
       >

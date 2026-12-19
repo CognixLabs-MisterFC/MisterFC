@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   calledUpLimitApplies,
@@ -30,6 +30,7 @@ import { OfflineBanner, LoadingScreen, EmptyState } from '@/ui/feedback';
 import { NoAppBadge } from '@/ui/no-app-badge';
 import { useTranslations } from '@/locale/provider';
 import { formatShortDateTime } from '@/lib/format-date';
+import { whilePending } from '@/lib/while-pending';
 import { PublishCallupSheet } from './publish-callup-sheet';
 import { SharedLineupCard } from '@/screens/family/shared-lineup-card';
 import {
@@ -156,46 +157,47 @@ export function ConvocatoriaStaffDetalleScreen({
   // callup_updated. Solo tras publicar con éxito el servidor dispara el fan-out.
   const onRepublish = useCallback(async () => {
     if (!eventId || !canWrite || pubBusy) return; // write-guard + gate (cliente)
-    setPubBusy(true);
     setErrorKey(null);
-    try {
-      const res = await callServerEndpoint('/api/callups/publish', {
-        body: { mode: 'republish', eventId },
-      });
-      setPubBusy(false);
-      if (res.status === 200) {
-        refresh();
-        void invalidateAfterWrite('upsertCallupDecision');
-      } else if (res.status === 403)
-        setErrorKey('convocatorias_staff.pub_err_forbidden');
-      else setErrorKey('convocatorias_staff.pub_err_generic');
-    } catch {
-      setPubBusy(false);
-      setErrorKey('convocatorias_staff.pub_err_generic');
-    }
+    await whilePending(setPubBusy, async () => {
+      try {
+        const res = await callServerEndpoint('/api/callups/publish', {
+          body: { mode: 'republish', eventId },
+        });
+        if (res.status === 200) {
+          void invalidateAfterWrite('upsertCallupDecision');
+          await refresh();
+        } else if (res.status === 403) setErrorKey('convocatorias_staff.pub_err_forbidden');
+        else setErrorKey('convocatorias_staff.pub_err_generic');
+      } catch {
+        setErrorKey('convocatorias_staff.pub_err_generic');
+      }
+    });
   }, [eventId, canWrite, pubBusy, refresh]);
 
   const onDecide = useCallback(
     async (playerId: string, decision: 'called_up' | 'discarded') => {
       if (!eventId || !canWrite || busy) return; // write-guard + gate (cliente)
-      setBusy(playerId);
       setErrorKey(null);
-      const res = await upsertCallupDecisionFromClient(supabase, {
-        event_id: eventId,
-        player_id: playerId,
-        decision,
-        reason: null,
-      });
-      setBusy(null);
-      if (res.ok) {
-        refresh();
-        void invalidateAfterWrite('upsertCallupDecision');
-      } else
-        setErrorKey(
-          res.error === 'forbidden'
-            ? 'convocatorias_staff.forbidden'
-            : 'convocatorias_staff.error',
-        );
+      await whilePending(
+        (on) => setBusy(on ? playerId : null),
+        async () => {
+          const res = await upsertCallupDecisionFromClient(supabase, {
+            event_id: eventId,
+            player_id: playerId,
+            decision,
+            reason: null,
+          });
+          if (res.ok) {
+            void invalidateAfterWrite('upsertCallupDecision');
+            await refresh();
+          } else
+            setErrorKey(
+              res.error === 'forbidden'
+                ? 'convocatorias_staff.forbidden'
+                : 'convocatorias_staff.error',
+            );
+        },
+      );
     },
     [eventId, canWrite, busy, refresh],
   );
@@ -203,19 +205,22 @@ export function ConvocatoriaStaffDetalleScreen({
   const onClear = useCallback(
     async (playerId: string) => {
       if (!eventId || !canWrite || busy) return;
-      setBusy(playerId);
       setErrorKey(null);
-      const res = await clearCallupDecisionFromClient(supabase, eventId, playerId);
-      setBusy(null);
-      if (res.ok) {
-        refresh();
-        void invalidateAfterWrite('upsertCallupDecision');
-      } else
-        setErrorKey(
-          res.error === 'forbidden'
-            ? 'convocatorias_staff.forbidden'
-            : 'convocatorias_staff.error',
-        );
+      await whilePending(
+        (on) => setBusy(on ? playerId : null),
+        async () => {
+          const res = await clearCallupDecisionFromClient(supabase, eventId, playerId);
+          if (res.ok) {
+            void invalidateAfterWrite('upsertCallupDecision');
+            await refresh();
+          } else
+            setErrorKey(
+              res.error === 'forbidden'
+                ? 'convocatorias_staff.forbidden'
+                : 'convocatorias_staff.error',
+            );
+        },
+      );
     },
     [eventId, canWrite, busy, refresh],
   );
@@ -493,6 +498,8 @@ export function ConvocatoriaStaffDetalleScreen({
                         </Text>
                       </Pressable>
                     ) : null}
+                    {/* Punto 10: señal inmediata en la fila pulsada hasta ver el resultado. */}
+                    {isBusy ? <ActivityIndicator size="small" color="#71717a" /> : null}
                   </View>
                 )}
               </View>

@@ -22,6 +22,7 @@ import {
   type PositionAssignment,
 } from '@misterfc/core';
 import { supabase } from '@/lib/supabase';
+import { whilePending } from '@/lib/while-pending';
 import { useApp } from '@/auth/context';
 import { useCached } from '@/data/use-cached';
 import { useIsOnline } from '@/data/connectivity';
@@ -180,23 +181,26 @@ export function AlineacionScreen({ eventId }: { eventId: string | null }) {
     async (playerId: string, decision: 'called_up' | 'discarded', reason: string | null) => {
       if (!editable || !eventId) return;
       setErrorKey(null);
-      setSavingIds(new Set([playerId]));
-      const r = await upsertCallupDecisionFromClient(supabase, {
-        event_id: eventId,
-        player_id: playerId,
-        decision,
-        reason,
-      });
-      setSavingIds(new Set());
-      if (!r.ok) {
-        setErrorKey(
-          r.error === 'forbidden' ? 'alineacion.errors.forbidden' : 'alineacion.errors.generic',
-        );
-        return;
-      }
-      refresh();
-      void invalidateAfterWrite('upsertCallupDecision');
-      void invalidateAfterWrite('setLineup');
+      await whilePending(
+        (on) => setSavingIds(on ? new Set([playerId]) : new Set()),
+        async () => {
+          const r = await upsertCallupDecisionFromClient(supabase, {
+            event_id: eventId,
+            player_id: playerId,
+            decision,
+            reason,
+          });
+          if (!r.ok) {
+            setErrorKey(
+              r.error === 'forbidden' ? 'alineacion.errors.forbidden' : 'alineacion.errors.generic',
+            );
+            return;
+          }
+          void invalidateAfterWrite('upsertCallupDecision');
+          void invalidateAfterWrite('setLineup');
+          await refresh();
+        },
+      );
     },
     [editable, eventId, refresh],
   );
@@ -235,34 +239,36 @@ export function AlineacionScreen({ eventId }: { eventId: string | null }) {
     async (code: string) => {
       if (!editable || !lineupId || busyFormation) return;
       if (code === data?.formationCode) return;
-      setBusyFormation(true);
       setErrorKey(null);
-      const rf = await setLineupFormationFromClient(supabase, {
-        lineup_id: lineupId,
-        formation_code: code,
-      });
-      if (!rf.ok) {
-        setBusyFormation(false);
-        setErrorKey(rf.error === 'forbidden' ? 'alineacion.errors.forbidden' : 'alineacion.errors.generic');
-        return;
-      }
-      // Vacía el campo: cada titular actual → banquillo (net = campo vacío + code nuevo).
-      for (const p of positions.filter((x) => x.location === 'field')) {
-        const r = await upsertLineupPositionFromClient(supabase, {
+      await whilePending(setBusyFormation, async () => {
+        const rf = await setLineupFormationFromClient(supabase, {
           lineup_id: lineupId,
-          player_id: p.playerId,
-          location: 'bench',
+          formation_code: code,
         });
-        if (!r.ok) {
-          setBusyFormation(false);
-          setErrorKey(r.error === 'forbidden' ? 'alineacion.errors.forbidden' : 'alineacion.errors.generic');
-          refresh();
+        if (!rf.ok) {
+          setErrorKey(
+            rf.error === 'forbidden' ? 'alineacion.errors.forbidden' : 'alineacion.errors.generic',
+          );
           return;
         }
-      }
-      setBusyFormation(false);
-      refresh(); // refleja lo GUARDADO
-      void invalidateAfterWrite('setLineup');
+        // Vacía el campo: cada titular actual → banquillo (net = campo vacío + code nuevo).
+        for (const p of positions.filter((x) => x.location === 'field')) {
+          const r = await upsertLineupPositionFromClient(supabase, {
+            lineup_id: lineupId,
+            player_id: p.playerId,
+            location: 'bench',
+          });
+          if (!r.ok) {
+            setErrorKey(
+              r.error === 'forbidden' ? 'alineacion.errors.forbidden' : 'alineacion.errors.generic',
+            );
+            await refresh();
+            return;
+          }
+        }
+        void invalidateAfterWrite('setLineup');
+        await refresh(); // refleja lo GUARDADO
+      });
     },
     [editable, lineupId, busyFormation, data, positions, refresh],
   );
@@ -277,25 +283,25 @@ export function AlineacionScreen({ eventId }: { eventId: string | null }) {
   const onToggleOfficial = useCallback(
     async (next: boolean) => {
       if (!lineupId || busyShare) return;
-      setBusyShare(true);
       setErrorKey(null);
-      const r = await setLineupOfficialFromClient(supabase, {
-        lineup_id: lineupId,
-        is_official: next,
+      await whilePending(setBusyShare, async () => {
+        const r = await setLineupOfficialFromClient(supabase, {
+          lineup_id: lineupId,
+          is_official: next,
+        });
+        if (!r.ok) {
+          setErrorKey(
+            r.error === 'callup_not_published'
+              ? 'alineacion.official_needs_published'
+              : r.error === 'forbidden'
+                ? 'alineacion.errors.forbidden'
+                : 'alineacion.errors.generic',
+          );
+          return;
+        }
+        void invalidateAfterWrite('shareLineup');
+        await refresh();
       });
-      setBusyShare(false);
-      if (!r.ok) {
-        setErrorKey(
-          r.error === 'callup_not_published'
-            ? 'alineacion.official_needs_published'
-            : r.error === 'forbidden'
-              ? 'alineacion.errors.forbidden'
-              : 'alineacion.errors.generic',
-        );
-        return;
-      }
-      refresh();
-      void invalidateAfterWrite('shareLineup');
     },
     [lineupId, busyShare, refresh],
   );
@@ -303,23 +309,21 @@ export function AlineacionScreen({ eventId }: { eventId: string | null }) {
   const onToggleShare = useCallback(
     async (next: boolean) => {
       if (!lineupId || busyShare) return;
-      setBusyShare(true);
       setErrorKey(null);
-      const r = await setLineupVisibilityFromClient(supabase, {
-        lineup_id: lineupId,
-        visibility: next ? 'team' : 'staff',
+      await whilePending(setBusyShare, async () => {
+        const r = await setLineupVisibilityFromClient(supabase, {
+          lineup_id: lineupId,
+          visibility: next ? 'team' : 'staff',
+        });
+        if (!r.ok) {
+          setErrorKey(
+            r.error === 'forbidden' ? 'alineacion.errors.forbidden' : 'alineacion.errors.generic',
+          );
+          return;
+        }
+        void invalidateAfterWrite('shareLineup');
+        await refresh();
       });
-      setBusyShare(false);
-      if (!r.ok) {
-        setErrorKey(
-          r.error === 'forbidden'
-            ? 'alineacion.errors.forbidden'
-            : 'alineacion.errors.generic',
-        );
-        return;
-      }
-      refresh();
-      void invalidateAfterWrite('shareLineup');
     },
     [lineupId, busyShare, refresh],
   );
@@ -338,32 +342,32 @@ export function AlineacionScreen({ eventId }: { eventId: string | null }) {
   // es solo del directo) y sin permiso no hay botón, sino la frase que lo dice.
   const onCreate = useCallback(async () => {
     if (!eventId || !canManage || !online || busyCreate) return;
-    setBusyCreate(true);
     setErrorKey(null);
-    const r = await createLineupFromClient(supabase, { event_id: eventId });
-    setBusyCreate(false);
-    if (!r.ok) {
-      // Cadena por error, con `generic` de red de seguridad: el bloque
-      // `alineacion.errors.*` cubre hoy los once valores de `LineupWriteError`, y si
-      // core añade uno nuevo sale una frase y no la clave en crudo.
-      setErrorKey(
-        r.error === 'forbidden'
-          ? 'alineacion.errors.forbidden'
-          : r.error === 'event_without_team'
-            ? 'alineacion.errors.event_without_team'
-            : r.error === 'not_found'
-              ? 'alineacion.errors.not_found'
-              : 'alineacion.errors.generic',
-      );
-      return;
-    }
-    // La cabecera YA está escrita (no hay transacción sobre PostgREST). Si falló la
-    // siembra, el banquillo queda vacío y desde aquí no hay forma de rellenarlo: se
-    // pinta solo desde `lineup_positions`, así que no hay ficha que arrastrar y
-    // volver a pulsar crearía una SEGUNDA alineación. Se dice tal cual.
-    if (r.seedError) setErrorKey('alineacion.create_seed_failed');
-    refresh();
-    void invalidateAfterWrite('setLineup');
+    await whilePending(setBusyCreate, async () => {
+      const r = await createLineupFromClient(supabase, { event_id: eventId });
+      if (!r.ok) {
+        // Cadena por error, con `generic` de red de seguridad: el bloque
+        // `alineacion.errors.*` cubre hoy los once valores de `LineupWriteError`, y si
+        // core añade uno nuevo sale una frase y no la clave en crudo.
+        setErrorKey(
+          r.error === 'forbidden'
+            ? 'alineacion.errors.forbidden'
+            : r.error === 'event_without_team'
+              ? 'alineacion.errors.event_without_team'
+              : r.error === 'not_found'
+                ? 'alineacion.errors.not_found'
+                : 'alineacion.errors.generic',
+        );
+        return;
+      }
+      // La cabecera YA está escrita (no hay transacción sobre PostgREST). Si falló la
+      // siembra, el banquillo queda vacío y desde aquí no hay forma de rellenarlo: se
+      // pinta solo desde `lineup_positions`, así que no hay ficha que arrastrar y
+      // volver a pulsar crearía una SEGUNDA alineación. Se dice tal cual.
+      if (r.seedError) setErrorKey('alineacion.create_seed_failed');
+      void invalidateAfterWrite('setLineup');
+      await refresh();
+    });
   }, [eventId, canManage, online, busyCreate, refresh]);
 
   // E6 — Sin eventId (abierta desde el menú): en vez de un texto sin salida, se

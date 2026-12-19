@@ -14,6 +14,7 @@ import {
   type TutorConsent,
 } from '@misterfc/core';
 import { supabase } from '@/lib/supabase';
+import { whilePending } from '@/lib/while-pending';
 import { useApp } from '@/auth/context';
 import { useSession } from '@/auth/session';
 import { useCached } from '@/data/use-cached';
@@ -159,48 +160,49 @@ export function ConsentsCard() {
   }
 
   async function retirar(row: OptionRow) {
-    setBusy(true);
     setError(null);
-    const res = await revokePlayerConsentFromClient(
-      supabase,
-      row.playerId,
-      row.consentType as ConsentType,
-    );
-    setBusy(false);
-    if (!res.ok) {
-      setError(t(`errors.${res.reason}`));
-      return;
-    }
-    setConfirm(null);
-    // La retirada cambia cosas que se ven en OTRAS pantallas: la foto del jugador deja
-    // de poder leerse del bucket y la ficha médica deja de verse y de escribirse. Sin
-    // esto, la plantilla y la gestión seguirían sirviendo lo viejo hasta re-enfocarse.
-    void invalidateAfterWrite('revokeConsent');
-    refresh();
+    await whilePending(setBusy, async () => {
+      const res = await revokePlayerConsentFromClient(
+        supabase,
+        row.playerId,
+        row.consentType as ConsentType,
+      );
+      if (!res.ok) {
+        setError(t(`errors.${res.reason}`));
+        return;
+      }
+      // La retirada cambia cosas que se ven en OTRAS pantallas: la foto del jugador deja
+      // de poder leerse del bucket y la ficha médica deja de verse y de escribirse. Sin
+      // esto, la plantilla y la gestión seguirían sirviendo lo viejo hasta re-enfocarse.
+      void invalidateAfterWrite('revokeConsent');
+      await refresh();
+      setConfirm(null);
+    });
   }
 
   async function conceder(row: OptionRow) {
     if (!row.currentDocumentId) return;
-    setBusy(true);
+    const documentId = row.currentDocumentId;
     setError(null);
-    const res = await grantPlayerConsentFromClient(
-      supabase,
-      row.playerId,
-      row.consentType as ConsentType,
-      row.currentDocumentId,
-    );
-    setBusy(false);
-    if (!res.ok) {
-      setError(t(`grant_errors.${res.reason}`));
-      // El club publicó otra versión mientras el modal estaba abierto: lo que hay en
-      // pantalla ya no es el texto vigente, así que se recarga para que el siguiente
-      // intento vaya sobre el nuevo.
-      if (res.reason === 'document_changed') refresh();
-      return;
-    }
-    setGrant(null);
-    void invalidateAfterWrite('grantConsent');
-    refresh();
+    await whilePending(setBusy, async () => {
+      const res = await grantPlayerConsentFromClient(
+        supabase,
+        row.playerId,
+        row.consentType as ConsentType,
+        documentId,
+      );
+      if (!res.ok) {
+        setError(t(`grant_errors.${res.reason}`));
+        // El club publicó otra versión mientras el modal estaba abierto: lo que hay en
+        // pantalla ya no es el texto vigente, así que se recarga para que el siguiente
+        // intento vaya sobre el nuevo.
+        if (res.reason === 'document_changed') await refresh();
+        return;
+      }
+      void invalidateAfterWrite('grantConsent');
+      await refresh();
+      setGrant(null);
+    });
   }
 
   /** Las filas de solo lectura: la cuenta y el histórico. */

@@ -22,6 +22,7 @@ import {
   type Role,
 } from '@misterfc/core';
 import { supabase } from '@/lib/supabase';
+import { whilePending } from '@/lib/while-pending';
 import { useApp } from '@/auth/context';
 import { useSession } from '@/auth/session';
 import { useCached } from '@/data/use-cached';
@@ -95,23 +96,24 @@ export function AsistenciaSesionScreen({ eventId }: { eventId: string | null }) 
   const onMark = useCallback(
     async (playerId: string, code: AttendanceCode) => {
       if (!eventId || !canWrite || busy) return; // write-guard + gate (cliente)
-      setBusy(playerId);
       setErrorKey(null);
-      const res = await markAttendanceFromClient(supabase, {
-        event_id: eventId,
-        player_id: playerId,
-        code,
-      });
-      setBusy(null);
-      if (res.ok) {
-        refresh();
-        void invalidateAfterWrite('markAttendance');
-      } else
-        setErrorKey(
-          res.error === 'forbidden'
-            ? 'asistencia_staff.forbidden'
-            : 'asistencia_staff.error',
-        );
+      await whilePending(
+        (on) => setBusy(on ? playerId : null),
+        async () => {
+          const res = await markAttendanceFromClient(supabase, {
+            event_id: eventId,
+            player_id: playerId,
+            code,
+          });
+          if (res.ok) {
+            void invalidateAfterWrite('markAttendance');
+            await refresh();
+          } else
+            setErrorKey(
+              res.error === 'forbidden' ? 'asistencia_staff.forbidden' : 'asistencia_staff.error',
+            );
+        },
+      );
     },
     [eventId, canWrite, busy, refresh],
   );
@@ -119,19 +121,20 @@ export function AsistenciaSesionScreen({ eventId }: { eventId: string | null }) 
   const onClear = useCallback(
     async (playerId: string) => {
       if (!eventId || !canWrite || busy) return;
-      setBusy(playerId);
       setErrorKey(null);
-      const res = await clearAttendanceFromClient(supabase, eventId, playerId);
-      setBusy(null);
-      if (res.ok) {
-        refresh();
-        void invalidateAfterWrite('markAttendance');
-      } else
-        setErrorKey(
-          res.error === 'forbidden'
-            ? 'asistencia_staff.forbidden'
-            : 'asistencia_staff.error',
-        );
+      await whilePending(
+        (on) => setBusy(on ? playerId : null),
+        async () => {
+          const res = await clearAttendanceFromClient(supabase, eventId, playerId);
+          if (res.ok) {
+            void invalidateAfterWrite('markAttendance');
+            await refresh();
+          } else
+            setErrorKey(
+              res.error === 'forbidden' ? 'asistencia_staff.forbidden' : 'asistencia_staff.error',
+            );
+        },
+      );
     },
     [eventId, canWrite, busy, refresh],
   );
