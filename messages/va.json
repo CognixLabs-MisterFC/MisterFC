@@ -5421,7 +5421,8 @@
     "err_regulation": "Queden periodes per jugar: encara no es pot finalitzar el partit.",
     "err_closed": "El partit ja està finalitzat. Reobri'l per a canviar el rellotge.",
     "err_not_live": "El partit no està en directe. Comença'l per a moure el rellotge.",
-    "err_generic": "No hem pogut guardar el canvi del rellotge. Intenta-ho una altra vegada."
+    "err_generic": "No hem pogut guardar el canvi del rellotge. Intenta-ho una altra vegada.",
+    "stats_unavailable": "No s'han pogut carregar els minuts."
   },
   "directo_entry": {
     "cancel": "Cancel·lar",

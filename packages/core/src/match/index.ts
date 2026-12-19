@@ -92,6 +92,12 @@ export type {
   PlayerEventCounts,
   PlayerMatchStats,
 } from './playing-time';
+export {
+  PLAYER_STATS_EVENT_TYPES,
+  getPlayerStatsInputsFromClient,
+  playerStatsEventsWithQueue,
+} from './player-stats-inputs';
+export type { PlayerStatsEvent, PlayerStatsInputs } from './player-stats-inputs';
 
 export {
   PENALTY_OUTCOMES,

@@ -4,6 +4,7 @@ import {
   adjustClockFromClient,
   buildMatchEventRow,
   canFinishMatch,
+  clockSecondsAt,
   computeScore,
   deriveLiveSquad,
   getLiveSquadInputsFromClient,
@@ -17,6 +18,7 @@ import {
   finishMatchFromClient,
   getLineupForEventFromClient,
   getMatchDetailFromClient,
+  getPlayerStatsInputsFromClient,
   isAtBreak,
   isClockRunning,
   matchHasStarted,
@@ -43,6 +45,8 @@ import {
   type QuickEntryInput,
   periodLabelKey,
   phaseShowsMinute,
+  playerStatsEventsWithQueue,
+  type PlayerStatsInputs,
 } from '@misterfc/core';
 import { useRouter } from 'expo-router';
 import { supabase } from '@/lib/supabase';
@@ -56,6 +60,9 @@ import { invalidateAfterWrite } from '@/data/cache-resources';
 import { useEventQueue } from '@/directo/use-event-queue';
 import { QuickEntry, type ActorChip } from '@/directo/quick-entry';
 import { DirectoFieldCard, type FieldCardPlayer } from '@/directo/field-card';
+import { PlayerStatsCard } from '@/directo/player-stats-card';
+import { buildPlayerStatsRows } from '@/directo/player-stats';
+import { reportDataError } from '@/lib/report-error';
 import { uuidv4 } from '@/lib/uuid';
 import { OfflineBanner, LoadingScreen, EmptyState, ScreenTitle } from '@/ui/feedback';
 import { KeyboardScrollView } from '@/ui/keyboard';
@@ -99,6 +106,14 @@ type ControlData = {
   /** Lo persistido del ONCE VIVO (huecos, banquillo, cambios, expulsiones,
    *  ausencias, régimen). Se deriva abajo, sumándole la cola. */
   squad: LiveSquadInputs;
+  /**
+   * Punto 7 — lo que necesita la tabla de minutos: el once CONGELADO al pitido y
+   * los eventos propios contables. `null` = la lectura falló (la tabla lo dice en
+   * vez de pintar ceros). Opcional porque una caché guardada por una versión
+   * anterior de la app no lo trae: también se pinta como «no se pudo cargar»
+   * hasta que la relectura llega.
+   */
+  stats?: PlayerStatsInputs | null;
 };
 
 /** "Ahora" que tickea cada segundo con el partido en vivo (patrón B1/B2, sin setState-en-effect del reloj). */
@@ -156,7 +171,13 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
       // que el entrenador sin cobertura sigue teniendo las listas de cambio
       // buenas, que es cuando más falta hacen.
       const squad = await getLiveSquadInputsFromClient(sb, eventId);
-      return { detail, canRecord, roster: lineup?.roster ?? [], squad };
+      // Un fallo de la tabla de minutos no puede tumbar la pantalla del partido
+      // (el reloj y la entrada rápida no la necesitan): se queda en null, y se avisa.
+      const stats = await getPlayerStatsInputsFromClient(sb, eventId).catch((err: unknown) => {
+        reportDataError('read:directo-stats', err);
+        return null;
+      });
+      return { detail, canRecord, roster: lineup?.roster ?? [], squad, stats };
     },
   );
 
@@ -350,6 +371,24 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
   // El banquillo del campo son los que PUEDEN entrar, y no todo el que está fuera:
   // un expulsado, un ausente o quien ya salió sin derecho a reentrada no son
   // opciones, y un banquillo en un directo responde a «a quién puedo meter».
+  // ── MINUTOS Y ESTADÍSTICAS (punto 7) ──────────────────────────────────────
+  // Lo persistido MÁS la cola, como el once vivo: un cambio tocado sin cobertura
+  // mueve los minutos en el acto. El reloj es el mismo que el marcador.
+  const statsRows = data.stats
+    ? buildPlayerStatsRows({
+        onFieldIds: squad.onField.map((slot) => slot.playerId),
+        roster: roster.map((r) => ({
+          playerId: r.playerId,
+          label: nameById.get(r.playerId) || t('directo_entry.player'),
+          dorsal: r.dorsal,
+        })),
+        starterIds: data.stats.starterIds,
+        events: playerStatsEventsWithQueue(data.stats.events, queue.overlay),
+        matchClockSeconds: clockSecondsAt(periods, isLive ? now : frozenNow(periods)),
+        absentIds: data.squad.absent,
+      })
+    : null;
+
   const banquillo = puedenEntrar.map((c) => ({
     playerId: c.id,
     label: c.label,
@@ -690,6 +729,9 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
             setEditing(e);
           }}
         />
+
+        {/* Punto 7 — minutos y estadísticas de cada jugador, en vivo. */}
+        {haEmpezado ? <PlayerStatsCard rows={statsRows} /> : null}
 
         {adding != null ? (
           <View className="rounded-2xl border border-zinc-200 p-4" style={{ gap: 12 }}>
