@@ -16,7 +16,9 @@
 --       abre SOLO para `goal`; este es el otro lado de la frontera.
 --   [6] PENALTI del rival con jugador nuestro → rechazado (mismo motivo que [5]).
 --   [7] side='own' con rival_dorsal → sigue rechazado: el drop/add no ensancho la
---       forma 1 de paso.
+--       forma 1 de paso. Desde la mig 20261134000000 un GOL propio sin jugador y
+--       con dorsal es legal (el autogol del rival, que nos suma): por eso [7] prueba
+--       con una TARJETA, que sigue sin poder llevar dorsal en nuestro bando.
 --   [8] side='rival' con related_player_id → sigue rechazado (eso es de la
 --       sustitucion, y la sustitucion es nuestra).
 --   [9] El autogol AVISA, y con el marcador del rival: `notify_goal` crea la fila
@@ -193,7 +195,7 @@ do $$ begin
   begin
     insert into public.match_events (event_id, club_id, created_by, side, type, rival_dorsal, period, clock_seconds)
       values ('92ee0000-0000-4000-8000-00000000000a', '92100000-0000-4000-8000-000000000001',
-              '92a00000-0000-4000-8000-000000000001', 'own', 'goal', 9, 'first_half', 1000);
+              '92a00000-0000-4000-8000-000000000001', 'own', 'yellow_card', 9, 'first_half', 1000);
     raise exception 'FAIL [7]: own con rival_dorsal deberia seguir rechazandose';
   exception when check_violation then
     raise notice '[7] OK: la forma 1 (own sin dorsal) no se ensancho de paso.';

@@ -8,7 +8,9 @@
 --
 -- Casos:
 --   Triggers / constraints (superuser, RLS bypass):
---     T1.  own + rival_dorsal           → check_violation (actor_by_side).
+--     T1.  own + rival_dorsal           → check_violation (actor_by_side). Va con
+--          TARJETA: desde la mig 20261134000000 un GOL propio sin jugador y con
+--          dorsal es el AUTOGOL DEL RIVAL y entra (el_autogol_del_rival_nos_suma.sql).
 --     T2.  rival + player_id (tarjeta)  → check_violation (actor_by_side). El GOL
 --          del rival con jugador nuestro es el AUTOGOL y desde la mig
 --          20261128000000 SÍ se permite: lo mide el_autogol_lleva_autor.sql.
@@ -109,7 +111,7 @@ insert into public.match_events (id, event_id, club_id, side, type, player_id, c
 do $$ begin
   begin
     insert into public.match_events (event_id, club_id, side, type, rival_dorsal, clock_seconds, created_by)
-      values ('77f70000-0ee0-0001-0000-000000000000', '77f70000-0000-0000-0000-000000000001', 'own', 'goal', 9, 100, '77f70000-aaaa-0002-0000-000000000000');
+      values ('77f70000-0ee0-0001-0000-000000000000', '77f70000-0000-0000-0000-000000000001', 'own', 'yellow_card', 9, 100, '77f70000-aaaa-0002-0000-000000000000');
     raise exception 'FAIL [T1]: own con rival_dorsal debería rechazarse';
   exception when check_violation then null; end;
 end $$;

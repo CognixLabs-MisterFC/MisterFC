@@ -55,10 +55,12 @@ import {
   isExpelled,
   isPlayerEventType,
   isPlayerFieldEventType,
+  isRivalOwnGoal,
   mergeLiveEvents,
   PENALTY_OUTCOMES,
   resolveCardOutcome,
   RIVAL_EVENT_TYPES,
+  rivalActorLabel,
   type ClockPeriod,
   type LivePositions,
   type ManageableMatchType,
@@ -1483,6 +1485,17 @@ export function LiveCaptureClient({
                             </span>
                           )}
                         </>
+                      ) : isRivalOwnGoal({
+                          side: 'own',
+                          type: ev.type,
+                          playerId: ev.playerId,
+                          rivalDorsal: ev.rivalDorsal,
+                        }) ? (
+                        // AUTOGOL DEL RIVAL (mig 20261134000000): nos suma, y lo metió
+                        // el dorsal de ellos. Sin esto la fila decía solo «Gol».
+                        <span>
+                          {t('own_goal')} · {rivalActorLabel(ev.rivalDorsal)}
+                        </span>
                       ) : ev.type === 'corner' ? (
                         <span className="text-muted-foreground">
                           {t(ev.cornerSide === 'against' ? 'event.corner_against' : 'event.corner_for')}

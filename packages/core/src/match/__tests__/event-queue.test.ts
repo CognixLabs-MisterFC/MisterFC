@@ -18,6 +18,7 @@ import {
   MAX_DRAIN_ATTEMPTS,
   type EventQueue,
   type QueuedMatchEventRow,
+  type QuickEntryInput,
 } from '../event-queue';
 import { computeScore } from '../score';
 import type { ClockPeriod } from '../clock';
@@ -212,6 +213,179 @@ describe('buildMatchEventRow (fila completa en el instante del toque)', () => {
     );
     expect(JSON.parse(JSON.stringify(row))).toEqual(row);
     expect(JSON.parse(JSON.stringify(row)).metadata.outcome).toBe('missed');
+  });
+});
+
+/**
+ * PUNTO 6 de la ronda de pruebas: la paleta en dos columnas, Propio – Rival (Jose,
+ * 18 y 19-12-2026). Cada casilla nueva es una entrada de `QuickEntryInput`; aquí se
+ * fija la FORMA de su fila, que es lo que decide el marcador, los contadores y si la
+ * base la acepta.
+ */
+describe('buildMatchEventRow — las casillas nuevas de la paleta Propio – Rival', () => {
+  it('tarjeta del rival: side rival, por dorsal, sin jugador', () => {
+    const row = buildMatchEventRow(
+      { kind: 'rival_card', card: 'red_card', dorsal: 5 },
+      ctx(uid(20)),
+    );
+    expect(row).toMatchObject({
+      side: 'rival',
+      type: 'red_card',
+      rival_dorsal: 5,
+      player_id: null,
+      related_player_id: null,
+    });
+  });
+
+  it('penalti del rival: por dorsal y con su resultado; marcado suma al RIVAL', () => {
+    const row = buildMatchEventRow(
+      { kind: 'rival_penalty', dorsal: 10, outcome: 'scored' },
+      ctx(uid(21)),
+    );
+    expect(row).toMatchObject({
+      side: 'rival',
+      type: 'penalty',
+      rival_dorsal: 10,
+      player_id: null,
+      metadata: { outcome: 'scored' },
+    });
+    expect(computeScore([{ side: row.side, type: row.type, outcome: 'scored' }])).toEqual({
+      own: 0,
+      rival: 1,
+    });
+  });
+
+  // El que pidió Jose: «sí al autogol del rival que nos suma: modélalo».
+  it('autogol del RIVAL: gol NUESTRO, sin jugador, con el dorsal de quien lo metió', () => {
+    const row = buildMatchEventRow({ kind: 'rival_own_goal', dorsal: 4 }, ctx(uid(22)));
+    expect(row).toMatchObject({
+      side: 'own',
+      type: 'goal',
+      player_id: null,
+      related_player_id: null,
+      rival_dorsal: 4,
+      metadata: {},
+    });
+    expect(computeScore([{ side: row.side, type: row.type }])).toEqual({ own: 1, rival: 0 });
+  });
+
+  it('el autogol del rival y el gol del rival del MISMO dorsal solo difieren en el bando', () => {
+    const suyo = buildMatchEventRow({ kind: 'rival_goal', dorsal: 4 }, ctx(uid(23)));
+    const enSuPuerta = buildMatchEventRow({ kind: 'rival_own_goal', dorsal: 4 }, ctx(uid(23)));
+    expect(suyo.side).toBe('rival');
+    expect(enSuPuerta.side).toBe('own');
+    expect({ ...suyo, side: 'own' }).toEqual(enSuPuerta);
+  });
+
+  it('córner: SIEMPRE fila nuestra, con su bando en corner_side', () => {
+    const aFavor = buildMatchEventRow({ kind: 'corner', cornerSide: 'for' }, ctx(uid(24)));
+    const enContra = buildMatchEventRow({ kind: 'corner', cornerSide: 'against' }, ctx(uid(25)));
+    expect(aFavor).toMatchObject({
+      side: 'own',
+      type: 'corner',
+      player_id: null,
+      rival_dorsal: null,
+      metadata: { corner_side: 'for' },
+    });
+    expect(enContra).toMatchObject({ side: 'own', metadata: { corner_side: 'against' } });
+  });
+
+  it('falta: la comete nuestro jugador, o la del rival es una RECIBIDA sin receptor', () => {
+    const nuestra = buildMatchEventRow({ kind: 'foul_committed', playerId: P1 }, ctx(uid(26)));
+    const delRival = buildMatchEventRow({ kind: 'rival_foul' }, ctx(uid(27)));
+    expect(nuestra).toMatchObject({
+      side: 'own',
+      type: 'foul',
+      player_id: P1,
+      metadata: { foul_kind: 'committed' },
+    });
+    expect(delRival).toMatchObject({
+      side: 'own',
+      type: 'foul',
+      player_id: null,
+      rival_dorsal: null,
+      metadata: { foul_kind: 'received' },
+    });
+  });
+
+  it('fuera de juego: de nuestro jugador, o del rival SIN dorsal', () => {
+    const nuestro = buildMatchEventRow({ kind: 'offside', playerId: P1 }, ctx(uid(28)));
+    const delRival = buildMatchEventRow({ kind: 'rival_offside' }, ctx(uid(29)));
+    expect(nuestro).toMatchObject({
+      side: 'own',
+      type: 'offside',
+      player_id: P1,
+      rival_dorsal: null,
+    });
+    expect(delRival).toMatchObject({
+      side: 'rival',
+      type: 'offside',
+      player_id: null,
+      rival_dorsal: null,
+    });
+  });
+
+  /**
+   * Ninguna casilla puede producir una fila que la base rechace: en la cola eso es
+   * un evento `failed` en mitad del partido. El predicado es una COPIA en TS de las
+   * cuatro formas del CHECK `match_events_actor_by_side` (mig 20261134000000); la
+   * verdad es la del SQL y la mide la pgTAP `el_autogol_del_rival_nos_suma.sql`, que
+   * inserta las filas de un toque. Esta copia sirve para lo que la pgTAP no ve: que
+   * cada entrada de la paleta, y no solo las que alguien eligió probar, cae dentro.
+   */
+  it('TODAS las casillas producen una fila que cumple actor_by_side', () => {
+    const cumple = (r: QueuedMatchEventRow) =>
+      (r.side === 'own' && r.rival_dorsal == null) ||
+      (r.side === 'rival' && r.player_id == null && r.related_player_id == null) ||
+      (r.side === 'rival' &&
+        r.type === 'goal' &&
+        r.player_id != null &&
+        r.rival_dorsal == null &&
+        r.related_player_id == null) ||
+      (r.side === 'own' &&
+        r.type === 'goal' &&
+        r.player_id == null &&
+        r.related_player_id == null &&
+        r.rival_dorsal != null);
+    const entradas: QuickEntryInput[] = [
+      { kind: 'player_goal', playerId: P1 },
+      { kind: 'card', card: 'yellow_card', playerId: P1 },
+      { kind: 'substitution', playerOutId: P1, playerInId: P2 },
+      { kind: 'rival_goal', dorsal: 9 },
+      { kind: 'own_goal', playerId: P1 },
+      { kind: 'penalty', playerId: P1, outcome: 'saved' },
+      { kind: 'rival_card', card: 'yellow_card', dorsal: 3 },
+      { kind: 'rival_penalty', dorsal: 3, outcome: 'missed' },
+      { kind: 'rival_own_goal', dorsal: 3 },
+      { kind: 'corner', cornerSide: 'against' },
+      { kind: 'foul_committed', playerId: P1 },
+      { kind: 'rival_foul' },
+      { kind: 'offside', playerId: P1 },
+      { kind: 'rival_offside' },
+    ];
+    for (const e of entradas) {
+      expect(cumple(buildMatchEventRow(e, ctx(uid(30)))), e.kind).toBe(true);
+    }
+    // Denominador: una entrada por CADA `kind` de la unión. El `Record` lo exige el
+    // typecheck — un `kind` nuevo sin su clave aquí no compila —, y el aserto exige
+    // que la lista de arriba lo pruebe.
+    const TODOS: Record<QuickEntryInput['kind'], true> = {
+      player_goal: true,
+      card: true,
+      substitution: true,
+      rival_goal: true,
+      own_goal: true,
+      penalty: true,
+      rival_card: true,
+      rival_penalty: true,
+      rival_own_goal: true,
+      corner: true,
+      foul_committed: true,
+      rival_foul: true,
+      offside: true,
+      rival_offside: true,
+    };
+    expect(new Set(entradas.map((e) => e.kind))).toEqual(new Set(Object.keys(TODOS)));
   });
 });
 

@@ -179,7 +179,10 @@ export type ActorPatch = {
  * CHECK violado llega a la pantalla como un «error genérico» que no explica nada.
  *
  *  · side='own'  → `player_id`. Y `related_player_id` SOLO en sustituciones, porque
- *    el CHECK `related_only_sub` lo prohíbe en cualquier otro tipo.
+ *    el CHECK `related_only_sub` lo prohíbe en cualquier otro tipo. Con UNA
+ *    excepción, el AUTOGOL DEL RIVAL (mig 20261134000000): un `goal` nuestro puede
+ *    llevar el dorsal del rival que lo metió en su puerta, y entonces acepta las dos
+ *    cosas y apaga la otra, igual que el gol del rival.
  *  · side='rival' → `rival_dorsal`. Un evento del rival no tiene jugador nuestro:
  *    el CHECK `actor_by_side` lo impide. Con UNA excepción, el AUTOGOL (mig
  *    20261128000000): un `goal` del rival SÍ puede llevar jugador nuestro. Por eso un
@@ -197,7 +200,22 @@ export function actorPatchFor(
   input: { player_id?: string; related_player_id?: string; rival_dorsal?: number },
 ): ActorPatch {
   const patch: ActorPatch = {};
-  if (row.side === 'own') {
+  if (row.side === 'own' && row.type === 'goal') {
+    // Gol NUESTRO: o lo marcó uno de los nuestros (jugador) o uno del rival en su
+    // puerta (dorsal, mig 20261134000000). El espejo del caso de abajo, y por lo
+    // mismo: el CHECK exige UN actor, así que el que sale se apaga.
+    //
+    // Si llegan los dos manda el JUGADOR: es lo que hacía esta función antes del
+    // autogol del rival (un gol nuestro ignoraba el dorsal), y quitarle a un niño un
+    // gol que sí marcó por un fallo del llamante es la peor de las dos lecturas.
+    if (input.player_id) {
+      patch.player_id = input.player_id;
+      patch.rival_dorsal = null;
+    } else if (input.rival_dorsal != null) {
+      patch.rival_dorsal = input.rival_dorsal;
+      patch.player_id = null;
+    }
+  } else if (row.side === 'own') {
     if (input.player_id) patch.player_id = input.player_id;
     if (row.type === 'substitution' && input.related_player_id) {
       patch.related_player_id = input.related_player_id;

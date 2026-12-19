@@ -27,6 +27,8 @@ import {
   PENALTY_OUTCOMES,
   TIMELINE_ADD_TYPES,
   isOwnGoal,
+  isRivalOwnGoal,
+  rivalActorLabel,
   canBeOwnGoal,
   type ClockPeriod,
   type TimelineIssue,
@@ -198,6 +200,18 @@ export function TimelineEditor({
     if (isOwnGoal({ side: e.side, type: e.type, playerId: e.playerId })) {
       const quien = e.playerId ? (rosterLabel.get(e.playerId) ?? e.playerLabel) : null;
       return `${t('own_goal')} · ${quien ?? '—'}`;
+    }
+    // Y el ESPEJO (mig 20261134000000): gol NUESTRO metido por uno del rival en su
+    // puerta. Va con su dorsal, no con un «—» de jugador nuestro que no hay.
+    if (
+      isRivalOwnGoal({
+        side: e.side,
+        type: e.type,
+        playerId: e.playerId,
+        rivalDorsal: e.rivalDorsal,
+      })
+    ) {
+      return `${t('own_goal')} · ${rivalActorLabel(e.rivalDorsal)}`;
     }
     if (e.side === 'rival') return e.rivalDorsal != null ? `#${e.rivalDorsal}` : null;
     if (e.playerId) return rosterLabel.get(e.playerId) ?? e.playerLabel ?? null;

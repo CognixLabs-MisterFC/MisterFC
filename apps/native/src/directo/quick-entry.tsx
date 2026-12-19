@@ -1,48 +1,82 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { PENALTY_OUTCOMES, type LineupRosterPlayer, type QuickEntryInput } from '@misterfc/core';
+import {
+  PENALTY_OUTCOMES,
+  type LineupRosterPlayer,
+  type PenaltyOutcome,
+  type QuickEntryInput,
+} from '@misterfc/core';
 import { useTranslations } from '@/locale/provider';
 
 /**
- * O2-9b — ENTRADA RÁPIDA de eventos del directo (staff). Réplica del flujo web
- * "elegir tipo + jugador/lado + confirma", optimizada para "regístralo YA" (está
- * pasando AHORA) con el MÍNIMO de toques:
+ * O2-9b — ENTRADA RÁPIDA de eventos del directo (staff), en DOS COLUMNAS.
  *
- *   · Gol propio / Amarilla / Roja → tocar TIPO, tocar JUGADOR   → 2 toques.
- *   · Cambio                        → tocar «Cambio», SALE, ENTRA → 3 toques.
- *   · Gol rival                     → tocar «Gol rival», dorsal, registrar.
- *   · En propia                     → tocar «En propia», tocar JUGADOR → 2 toques.
- *   · Penalti                       → tocar «Penalti», JUGADOR, RESULTADO → 3.
+ * Punto 6 de la ronda de pruebas (Jose, 18-12-2026): «en el mismo hueco, en vertical
+ * Propio – Rival, con los eventos en este orden de arriba abajo: Cambio, Gol,
+ * Amarilla, Roja, Penalti, En propia, Córner, Falta, Fuera de juego». Y sus
+ * decisiones: «Quita “Cambio” de la columna Rival», «sí al autogol del rival que nos
+ * suma», y el 19-12: la falta y el fuera de juego del rival en UN toque, sin dorsal
+ * («una falta pasa cada dos minutos y nadie va a buscar el dorsal en mitad del
+ * partido»); dorsal en todo lo demás. «Añadir evento» se queda debajo, para la
+ * asistencia y el tiro.
  *
- * El AUTOGOL está aquí, y no solo en el alta manual, porque pasa EN VIVO: si hubiera
- * que esperar al final para apuntarlo, el entrenador volvería a la salida de hoy —un
- * gol del rival con un dorsal inventado—, que es la mentira que esto quita. La fila
- * es un gol del RIVAL (eso decide el marcador) con autor NUESTRO.
+ * Esto SUSTITUYE a la paleta de «dos pisos» (seis chips arriba, el resto en el
+ * formulario porque no cabían en un móvil de 360): la decisión la tomó Jose, y el
+ * guard `paleta.test.ts` la cita.
  *
- * El último toque CONFIRMA (no hay botón extra en los de un actor): el evento se
- * registra al instante (optimista + cola). No decide red ni gate: eso lo llevan el
- * hook de cola (offline) y la RLS (al subir). Aquí solo se ELIGE qué pasó.
+ * Lo que pide cada casilla después del toque:
  *
- * DOS PISOS, y el de abajo es un solo chip. Arriba está lo que se resuelve en dos
- * o tres toques y pasa mientras miras el campo; el resto de los diez tipos del
- * acta —falta, córner, asistencia, fuera de juego, tiro— vive detrás de «Añadir
- * evento», que abre el formulario completo en el minuto del reloj. El motivo es de
- * tamaño: medido sobre estos mismos chips, en un móvil de 360 los seis de arriba
- * ya ocupan tres filas, y meter los cinco restantes —que son los nombres más
- * largos del catálogo— serían seis filas de paleta antes de elegir jugador.
+ *               │ PROPIO                        │ RIVAL
+ *   Cambio      │ sale → entra                  │ (no hay)
+ *   Gol         │ jugador                       │ dorsal
+ *   Amarilla    │ jugador                       │ dorsal
+ *   Roja        │ jugador                       │ dorsal
+ *   Penalti     │ jugador → resultado           │ dorsal → resultado
+ *   En propia   │ jugador (suma al RIVAL)       │ dorsal (nos SUMA, mig 20261134)
+ *   Córner      │ — un toque (a favor)          │ — un toque (en contra)
+ *   Falta       │ jugador (la comete)           │ — un toque (falta recibida)
+ *   Fuera juego │ jugador                       │ — un toque
  *
- * El PENALTI sube al primer piso aunque cueste tres toques: cambia el marcador y
- * hay que apuntarlo en el momento, igual que un gol.
+ * El último toque CONFIRMA: el evento se registra al instante (optimista + cola). No
+ * decide red ni gate: eso lo llevan el hook de cola (offline) y la RLS (al subir).
  *
- * QUIÉN SALE EN CADA LISTA NO SE DECIDE AQUÍ, y antes sí: esta pantalla recibía los
- * titulares de la alineación oficial y restaba para sacar el banquillo. Después del
- * primer cambio eso ya era falso —el que acababa de salir seguía ofreciéndose para
- * salir, el que entró no se podía sacar, y la reentrada no la miraba nadie—, y un
- * cambio apuntado sobre quien no era reparte mal los minutos de todo el equipo.
- * Ahora las dos listas llegan hechas desde `deriveSquad` (core), que conoce las
- * sustituciones, las expulsiones, las ausencias y el régimen de la categoría.
+ * QUIÉN SALE EN CADA LISTA NO SE DECIDE AQUÍ: las dos listas (en el campo, pueden
+ * entrar) llegan hechas desde `deriveSquad` (core), que conoce las sustituciones, las
+ * expulsiones, las ausencias y el régimen de la categoría.
  */
-type Mode = null | 'goal' | 'yellow_card' | 'red_card' | 'sub' | 'rival' | 'own_goal' | 'penalty';
+type Cell =
+  | 'sub'
+  | 'goal'
+  | 'yellow_card'
+  | 'red_card'
+  | 'penalty'
+  | 'own_goal'
+  | 'corner'
+  | 'foul'
+  | 'offside';
+type Side = 'own' | 'rival';
+type Mode = null | { cell: Cell; side: Side };
+
+/** Las filas, en el orden de Jose. `rival: false` = esa casilla no existe. */
+const ROWS: { cell: Cell; rival: boolean; tone?: 'y' | 'r' }[] = [
+  { cell: 'sub', rival: false },
+  { cell: 'goal', rival: true },
+  { cell: 'yellow_card', rival: true, tone: 'y' },
+  { cell: 'red_card', rival: true, tone: 'r' },
+  { cell: 'penalty', rival: true },
+  { cell: 'own_goal', rival: true },
+  { cell: 'corner', rival: true },
+  { cell: 'foul', rival: true },
+  { cell: 'offside', rival: true },
+];
+
+/** Las casillas que se registran en UN toque, sin segundo paso. */
+function oneTap(cell: Cell, side: Side): QuickEntryInput | null {
+  if (cell === 'corner') return { kind: 'corner', cornerSide: side === 'own' ? 'for' : 'against' };
+  if (side === 'rival' && cell === 'foul') return { kind: 'rival_foul' };
+  if (side === 'rival' && cell === 'offside') return { kind: 'rival_offside' };
+  return null;
+}
 
 /** Un jugador tal y como se pinta en un chip: con lo justo para tocarlo. */
 export type ActorChip = { id: string; label: string; dorsal: number | null };
@@ -63,15 +97,15 @@ export function QuickEntry({
   accent: string;
   disabled: boolean;
   onRegister: (input: QuickEntryInput) => void;
-  /** Abre el SEGUNDO PISO: el formulario con los diez tipos, en el minuto actual. */
+  /** Abre el formulario completo (asistencia, tiro…) en el minuto actual. */
   onMore: () => void;
 }) {
   const t = useTranslations('');
   const [mode, setMode] = useState<Mode>(null);
   const [subOut, setSubOut] = useState<string | null>(null);
   const [dorsal, setDorsal] = useState('');
-  // Penalti: primero el jugador, después el resultado. Se guarda el jugador aquí
-  // porque el registro no ocurre hasta el segundo toque.
+  // Penalti propio: primero el jugador, después el resultado. Se guarda el jugador
+  // aquí porque el registro no ocurre hasta el segundo toque.
   const [penaltyPlayer, setPenaltyPlayer] = useState<string | null>(null);
 
   const reset = () => {
@@ -81,16 +115,60 @@ export function QuickEntry({
     setPenaltyPlayer(null);
   };
 
-  const pickPlayer = (playerId: string) => {
-    if (mode === 'goal') onRegister({ kind: 'player_goal', playerId });
-    else if (mode === 'own_goal') onRegister({ kind: 'own_goal', playerId });
-    else if (mode === 'yellow_card' || mode === 'red_card')
-      onRegister({ kind: 'card', card: mode, playerId });
-    else if (mode === 'penalty') {
-      // El penalti NO se registra aquí: falta el resultado, y sin él la fila no se
-      // puede contar ni como gol ni como fallo. Se guarda el autor y se pregunta.
-      setPenaltyPlayer(playerId);
+  const label = (cell: Cell): string => {
+    switch (cell) {
+      case 'sub':
+        return t('directo.event.substitution');
+      case 'own_goal':
+        // `partido_directo.own_goal` es del catálogo compartido: la usan también el
+        // formulario de alta, la hoja de corrección y la web.
+        return t('partido_directo.own_goal');
+      default:
+        return t(`directo.event.${cell}`);
+    }
+  };
+
+  const tapCell = (cell: Cell, side: Side) => {
+    const directo = oneTap(cell, side);
+    if (directo) {
+      onRegister(directo);
+      reset();
       return;
+    }
+    const active = mode?.cell === cell && mode.side === side;
+    setSubOut(null);
+    setDorsal('');
+    setPenaltyPlayer(null);
+    setMode(active ? null : { cell, side });
+  };
+
+  // ── Propio: el jugador ────────────────────────────────────────────────────
+  const pickPlayer = (playerId: string) => {
+    if (!mode || mode.side !== 'own') return;
+    switch (mode.cell) {
+      case 'goal':
+        onRegister({ kind: 'player_goal', playerId });
+        break;
+      case 'own_goal':
+        onRegister({ kind: 'own_goal', playerId });
+        break;
+      case 'yellow_card':
+      case 'red_card':
+        onRegister({ kind: 'card', card: mode.cell, playerId });
+        break;
+      case 'foul':
+        onRegister({ kind: 'foul_committed', playerId });
+        break;
+      case 'offside':
+        onRegister({ kind: 'offside', playerId });
+        break;
+      case 'penalty':
+        // El penalti NO se registra aquí: falta el resultado, y sin él la fila no se
+        // puede contar ni como gol ni como fallo. Se guarda el autor y se pregunta.
+        setPenaltyPlayer(playerId);
+        return;
+      default:
+        return;
     }
     reset();
   };
@@ -106,27 +184,50 @@ export function QuickEntry({
     reset();
   };
 
-  const registerRival = () => {
+  // ── Rival: el dorsal ──────────────────────────────────────────────────────
+  const dorsalValido = (() => {
     const n = Number.parseInt(dorsal, 10);
-    if (Number.isInteger(n) && n >= 1 && n <= 99) {
-      onRegister({ kind: 'rival_goal', dorsal: n });
-      reset();
+    return Number.isInteger(n) && n >= 1 && n <= 99 ? n : null;
+  })();
+
+  const registerRival = () => {
+    if (!mode || mode.side !== 'rival' || dorsalValido == null) return;
+    switch (mode.cell) {
+      case 'goal':
+        onRegister({ kind: 'rival_goal', dorsal: dorsalValido });
+        break;
+      case 'yellow_card':
+      case 'red_card':
+        onRegister({ kind: 'rival_card', card: mode.cell, dorsal: dorsalValido });
+        break;
+      case 'own_goal':
+        onRegister({ kind: 'rival_own_goal', dorsal: dorsalValido });
+        break;
+      default:
+        return;
     }
+    reset();
   };
 
-  const TYPES: { key: Mode; label: string; tone?: 'y' | 'r' }[] = [
-    { key: 'goal', label: t('directo_entry.type_goal') },
-    { key: 'yellow_card', label: t('directo_entry.type_yellow'), tone: 'y' },
-    { key: 'red_card', label: t('directo_entry.type_red'), tone: 'r' },
-    { key: 'sub', label: t('directo_entry.type_sub') },
-    { key: 'rival', label: t('directo_entry.type_rival') },
-    // `partido_directo.own_goal`: la ÚNICA cadena nueva de la pieza, en el catálogo
-    // compartido, porque la usan también el formulario de alta y la web.
-    { key: 'own_goal', label: t('partido_directo.own_goal') },
-    // `partido_directo.event.penalty` ya existía en el catálogo (lo usan el acta y
-    // la web); no se inventa una cadena nueva para decir lo mismo.
-    { key: 'penalty', label: t('partido_directo.event.penalty') },
-  ];
+  const ownPlayerStep =
+    mode?.side === 'own' &&
+    mode.cell !== 'sub' &&
+    !(mode.cell === 'penalty' && penaltyPlayer != null);
+  const outcomeStep =
+    mode?.cell === 'penalty' &&
+    ((mode.side === 'own' && penaltyPlayer != null) || mode.side === 'rival');
+
+  const registerOutcome = (o: PenaltyOutcome) => {
+    if (!mode || mode.cell !== 'penalty') return;
+    if (mode.side === 'own' && penaltyPlayer != null) {
+      onRegister({ kind: 'penalty', playerId: penaltyPlayer, outcome: o });
+    } else if (mode.side === 'rival' && dorsalValido != null) {
+      onRegister({ kind: 'rival_penalty', dorsal: dorsalValido, outcome: o });
+    } else {
+      return;
+    }
+    reset();
+  };
 
   return (
     <View className="rounded-2xl border border-zinc-200 p-4" style={{ gap: 10 }}>
@@ -141,37 +242,48 @@ export function QuickEntry({
         ) : null}
       </View>
 
-      {/* Paso 1 — TIPO. */}
-      <View className="flex-row flex-wrap gap-2">
-        {TYPES.map((ty) => {
-          const active = mode === ty.key;
-          const dot = ty.tone === 'y' ? '#f59e0b' : ty.tone === 'r' ? '#dc2626' : accent;
-          return (
-            <Pressable
-              key={ty.key}
-              disabled={disabled}
-              onPress={() => {
-                setSubOut(null);
-                setDorsal('');
-                setMode(active ? null : ty.key);
-              }}
-              className="flex-row items-center gap-1.5 rounded-xl px-3 py-2 active:opacity-70"
-              style={{
-                borderWidth: 1.5,
-                borderColor: active ? dot : '#e4e4e7',
-                backgroundColor: active ? `${dot}14` : undefined,
-                opacity: disabled ? 0.4 : 1,
-              }}
-            >
-              <View className="h-2 w-2 rounded-full" style={{ backgroundColor: dot }} />
-              <Text className="text-sm font-medium text-[#0F1B2E]">{ty.label}</Text>
-            </Pressable>
-          );
-        })}
+      {/* Paso 1 — la CASILLA: dos columnas, Propio – Rival. */}
+      <View style={{ gap: 6 }}>
+        <View className="flex-row gap-2">
+          <Text className="flex-1 text-center text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+            {t('directo_entry.col_own')}
+          </Text>
+          <Text className="flex-1 text-center text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+            {t('directo.event.rival')}
+          </Text>
+        </View>
+        {ROWS.map((row) => (
+          <View key={row.cell} className="flex-row gap-2">
+            {(['own', 'rival'] as const).map((side) => {
+              if (side === 'rival' && !row.rival) return <View key={side} className="flex-1" />;
+              const active = mode?.cell === row.cell && mode.side === side;
+              const dot = row.tone === 'y' ? '#f59e0b' : row.tone === 'r' ? '#dc2626' : accent;
+              return (
+                <Pressable
+                  key={side}
+                  disabled={disabled}
+                  onPress={() => tapCell(row.cell, side)}
+                  className="flex-1 flex-row items-center gap-1.5 rounded-xl px-3 py-2 active:opacity-70"
+                  style={{
+                    borderWidth: 1.5,
+                    borderColor: active ? dot : '#e4e4e7',
+                    backgroundColor: active ? `${dot}14` : undefined,
+                    opacity: disabled ? 0.4 : 1,
+                  }}
+                >
+                  <View className="h-2 w-2 rounded-full" style={{ backgroundColor: dot }} />
+                  <Text className="shrink text-sm font-medium text-[#0F1B2E]" numberOfLines={1}>
+                    {label(row.cell)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
       </View>
 
-      {/* Paso 2 — ACTOR. */}
-      {mode === 'penalty' && penaltyPlayer == null ? (
+      {/* Paso 2 PROPIO — el jugador (en el campo). */}
+      {ownPlayerStep ? (
         <ActorGrid
           title={t('directo_entry.pick_player')}
           players={enCampo}
@@ -181,43 +293,8 @@ export function QuickEntry({
         />
       ) : null}
 
-      {/* Paso 3 del PENALTI — el resultado, que es lo que decide el marcador. */}
-      {mode === 'penalty' && penaltyPlayer != null ? (
-        <View style={{ gap: 6 }}>
-          <Text className="text-xs text-zinc-400">
-            {t('partido_directo.timeline.field_outcome')}
-          </Text>
-          <View className="flex-row flex-wrap gap-2">
-            {PENALTY_OUTCOMES.map((o) => (
-              <Pressable
-                key={o}
-                onPress={() => {
-                  onRegister({ kind: 'penalty', playerId: penaltyPlayer, outcome: o });
-                  reset();
-                }}
-                className="rounded-xl border border-zinc-200 px-3 py-2 active:opacity-70"
-                style={{ borderLeftWidth: 3, borderLeftColor: accent }}
-              >
-                <Text className="text-sm text-[#0F1B2E]">
-                  {t(`partido_directo.penalty_outcome.${o}`)}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      ) : null}
-
-      {mode === 'goal' || mode === 'own_goal' || mode === 'yellow_card' || mode === 'red_card' ? (
-        <ActorGrid
-          title={t('directo_entry.pick_player')}
-          players={enCampo}
-          onPick={pickPlayer}
-          accent={accent}
-          empty={t('directo_entry.no_field_players')}
-        />
-      ) : null}
-
-      {mode === 'sub' ? (
+      {/* CAMBIO — sale, después entra. */}
+      {mode?.cell === 'sub' ? (
         <ActorGrid
           title={subOut ? t('directo_entry.pick_in') : t('directo_entry.pick_out')}
           players={(subOut ? puedenEntrar : enCampo).filter((p) => p.id !== subOut)}
@@ -227,23 +304,8 @@ export function QuickEntry({
         />
       ) : null}
 
-      {/* SEGUNDO PISO. Un solo chip, y a propósito con otro aspecto: no es un tipo
-          más, es la puerta al formulario completo (falta, córner, asistencia, fuera
-          de juego, tiro, y el penalti del rival). Abre en el minuto del reloj.
-          Además es la ÚNICA puerta a ese formulario cuando el acta está vacía: hasta
-          ahora solo se llegaba tocando un evento ya apuntado. */}
-      {mode === null ? (
-        <Pressable
-          disabled={disabled}
-          onPress={onMore}
-          className="self-start rounded-xl border border-dashed border-zinc-300 px-3 py-2 active:opacity-70"
-          style={{ opacity: disabled ? 0.4 : 1 }}
-        >
-          <Text className="text-sm text-zinc-500">{t('partido_directo.timeline.add')}</Text>
-        </Pressable>
-      ) : null}
-
-      {mode === 'rival' ? (
+      {/* Paso 2 RIVAL — el dorsal. En el penalti, el botón es el resultado. */}
+      {mode?.side === 'rival' ? (
         <View style={{ gap: 8 }}>
           <Text className="text-xs text-zinc-400">{t('directo_entry.rival_dorsal')}</Text>
           <View className="flex-row items-center gap-2">
@@ -255,18 +317,62 @@ export function QuickEntry({
               maxLength={2}
               className="w-20 rounded-xl border border-zinc-200 px-3 py-2 text-center text-base text-[#0F1B2E]"
             />
-            <Pressable
-              onPress={registerRival}
-              disabled={!dorsal}
-              className="rounded-xl px-4 py-2.5 active:opacity-70"
-              style={{ backgroundColor: accent, opacity: dorsal ? 1 : 0.4 }}
-            >
-              <Text className="text-sm font-semibold text-white">
-                {t('directo_entry.register_rival')}
-              </Text>
-            </Pressable>
+            {mode.cell !== 'penalty' ? (
+              <Pressable
+                onPress={registerRival}
+                disabled={dorsalValido == null}
+                className="rounded-xl px-4 py-2.5 active:opacity-70"
+                style={{ backgroundColor: accent, opacity: dorsalValido != null ? 1 : 0.4 }}
+              >
+                <Text className="text-sm font-semibold text-white">
+                  {t('directo_entry.register_rival')}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         </View>
+      ) : null}
+
+      {/* PENALTI — el resultado, que es lo que decide el marcador. En el del rival no
+          se puede tocar hasta que hay dorsal. */}
+      {outcomeStep ? (
+        <View style={{ gap: 6 }}>
+          <Text className="text-xs text-zinc-400">
+            {t('partido_directo.timeline.field_outcome')}
+          </Text>
+          <View className="flex-row flex-wrap gap-2">
+            {PENALTY_OUTCOMES.map((o) => {
+              const listo = mode?.side === 'own' || dorsalValido != null;
+              return (
+                <Pressable
+                  key={o}
+                  disabled={!listo}
+                  onPress={() => registerOutcome(o)}
+                  className="rounded-xl border border-zinc-200 px-3 py-2 active:opacity-70"
+                  style={{ borderLeftWidth: 3, borderLeftColor: accent, opacity: listo ? 1 : 0.4 }}
+                >
+                  <Text className="text-sm text-[#0F1B2E]">
+                    {t(`partido_directo.penalty_outcome.${o}`)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
+
+      {/* «Añadir evento»: el formulario completo, para lo que no está en la tabla
+          (asistencia y tiro, decisión del 19-12). Abre en el minuto del reloj, y es
+          la ÚNICA puerta a ese formulario cuando el acta está vacía. */}
+      {mode === null ? (
+        <Pressable
+          disabled={disabled}
+          onPress={onMore}
+          className="self-start rounded-xl border border-dashed border-zinc-300 px-3 py-2 active:opacity-70"
+          style={{ opacity: disabled ? 0.4 : 1 }}
+        >
+          <Text className="text-sm text-zinc-500">{t('partido_directo.timeline.add')}</Text>
+        </Pressable>
       ) : null}
     </View>
   );

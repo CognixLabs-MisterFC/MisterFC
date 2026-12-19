@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { canBeOwnGoal } from '@misterfc/core';
+import { canBeOwnGoal, canBeRivalOwnGoal } from '@misterfc/core';
 import type { EventEditAvailability, EventEditError, LineupRosterPlayer } from '@misterfc/core';
 import { useTranslations } from '@/locale/provider';
 import { ActorGrid, rosterChip } from './quick-entry';
@@ -156,16 +156,50 @@ export function EventEditSheet({
           {/* ── Actor: jugador propio; dorsal si el evento es del rival, y además
                  jugador NUESTRO si ese evento del rival es un gol (autogol) ── */}
           {evento.side === 'own' ? (
-            // La MISMA rejilla de la entrada rápida (`ActorGrid` + `rosterChip`): el
-            // entrenador elige jugador igual que cuando lo apunta.
-            <ActorGrid
-              title={t('directo_entry.pick_player')}
-              players={roster.map((r) => rosterChip(r, t))}
-              onPick={(playerId) => onActor({ playerId })}
-              accent={accent}
-              empty={t('directo_entry.no_field_players')}
-              disabled={!puede}
-            />
+            <View style={{ gap: 12 }}>
+              {/* La MISMA rejilla de la entrada rápida (`ActorGrid` + `rosterChip`): el
+                  entrenador elige jugador igual que cuando lo apunta. */}
+              <ActorGrid
+                title={t('directo_entry.pick_player')}
+                players={roster.map((r) => rosterChip(r, t))}
+                onPick={(playerId) => onActor({ playerId })}
+                accent={accent}
+                empty={t('directo_entry.no_field_players')}
+                disabled={!puede}
+              />
+
+              {/* AUTOGOL DEL RIVAL (mig 20261134000000): un GOL nuestro también puede
+                  haberlo metido uno del rival en su puerta. Espejo del bloque de abajo:
+                  la corrección va en los dos sentidos y core apaga el actor que sale. */}
+              {canBeRivalOwnGoal(evento) ? (
+                <View style={{ gap: 6 }}>
+                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+                    {`${t('partido_directo.own_goal')} · ${t('directo.event.rival')}`}
+                  </Text>
+                  <View className="flex-row items-center gap-2">
+                    <TextInput
+                      value={dorsal}
+                      onChangeText={setDorsal}
+                      editable={puede}
+                      keyboardType="number-pad"
+                      maxLength={2}
+                      className="w-20 rounded-xl border border-zinc-200 px-3 py-2 text-center text-sm"
+                      style={atenuado}
+                    />
+                    <Pressable
+                      disabled={!puede}
+                      onPress={guardarDorsal}
+                      className="rounded-full px-4 py-2 active:opacity-70"
+                      style={{ backgroundColor: accent, ...atenuado }}
+                    >
+                      <Text className="text-sm font-semibold text-white">
+                        {t('partido_directo.timeline.save_dorsal')}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
+            </View>
           ) : (
             <View style={{ gap: 6 }}>
               <Text className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">

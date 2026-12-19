@@ -58,6 +58,12 @@ export type LiveMatchEvent = {
   foulKind: string | null;
   /** F7.4b — `metadata.corner_side` de un `corner` (for/against). */
   cornerSide: string | null;
+  /**
+   * Dorsal del rival en una fila NUESTRA: solo el AUTOGOL DEL RIVAL (mig
+   * 20261134000000), un gol que nos suma metido por uno de ellos. Opcional porque las
+   * filas optimistas de esta pantalla nunca lo llevan.
+   */
+  rivalDorsal?: number | null;
 };
 
 /**
@@ -524,7 +530,7 @@ export async function loadMatchLive(
   const { data: eventRows, error: eventRowsError } = await supabase
     .from('match_events')
     .select(
-      `id, type, player_id, clock_seconds, display_minute, period, metadata,
+      `id, type, player_id, rival_dorsal, clock_seconds, display_minute, period, metadata,
        players!match_events_player_id_fkey(first_name, last_name, dorsal)`,
     )
     .eq('event_id', eventId)
@@ -543,6 +549,7 @@ export async function loadMatchLive(
     id: string;
     type: LiveMatchEvent['type'];
     player_id: string | null;
+    rival_dorsal: number | null;
     clock_seconds: number;
     display_minute: number | null;
     period: PeriodKind;
@@ -571,6 +578,7 @@ export async function loadMatchLive(
       outcome: r.metadata?.outcome ?? null,
       foulKind: r.metadata?.foul_kind ?? null,
       cornerSide: r.metadata?.corner_side ?? null,
+      rivalDorsal: r.rival_dorsal,
     };
   });
 
