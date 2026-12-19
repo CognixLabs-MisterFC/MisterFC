@@ -13,7 +13,7 @@ const EVENT = 'ev-1';
 function makeClient(opts: {
   event?: unknown;
   canManage?: boolean;
-  decisions?: Array<{ player_id: string; decision: string }>;
+  decisions?: Array<{ player_id: string; decision: string; reason?: string | null }>;
   lineups?: Array<{
     id: string;
     name: string;
@@ -30,6 +30,8 @@ function makeClient(opts: {
   roster?: unknown[];
   promotions?: unknown[];
   coachFormation?: unknown;
+  /** Si se pasa, recoge cada `select` como [tabla, columnas]. */
+  selects?: Array<[string, string]>;
 }): SupabaseClient<Database> {
   const listFor = (table: string): unknown[] => {
     switch (table) {
@@ -55,7 +57,11 @@ function makeClient(opts: {
 
   const from = (table: string) => {
     const builder: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'lte', 'order']) builder[m] = () => builder;
+    for (const m of ['eq', 'lte', 'order']) builder[m] = () => builder;
+    builder.select = (cols: string) => {
+      opts.selects?.push([table, cols]);
+      return builder;
+    };
     builder.maybeSingle = async () => ({ data: singleFor(table) });
     builder.then = (resolve: (v: { data: unknown[] }) => unknown) =>
       resolve({ data: listFor(table) });
@@ -186,6 +192,37 @@ describe('O2-8a · getLineupForEventFromClient', () => {
       eventId: EVENT,
     });
     expect(v!.positions.map((p) => p.playerId)).toEqual(['p1']);
+  });
+
+  it('trae los descartados con su motivo (zona «Descartados» de la app)', async () => {
+    const selects: Array<[string, string]> = [];
+    const client = makeClient({
+      event: baseEvent,
+      canManage: true,
+      decisions: [
+        { player_id: 'p2', decision: 'discarded', reason: 'fisico' },
+        { player_id: 'p1', decision: 'called_up', reason: null },
+      ],
+      lineups: [],
+      roster: [rosterRow('p1', 1)],
+      selects,
+    });
+    const v = await getLineupForEventFromClient(client, { clubId: CLUB, eventId: EVENT });
+    expect(v!.discarded).toEqual([{ playerId: 'p2', reason: 'fisico' }]);
+    // El motivo lo trae la CONSULTA: el doble sirve filas sin mirar el select.
+    const decisionsSelect = selects.find(([t]) => t === 'callup_decisions')?.[1] ?? '';
+    expect(decisionsSelect.split(',').map((c) => c.trim())).toContain('reason');
+    expect(v!.writesCallup).toBe(true);
+  });
+
+  it('partido de torneo: la alineación no escribe la convocatoria', async () => {
+    const client = makeClient({
+      event: { ...baseEvent, tournament_id: 'tor-1' },
+      canManage: true,
+      lineups: [],
+    });
+    const v = await getLineupForEventFromClient(client, { clubId: CLUB, eventId: EVENT });
+    expect(v!.writesCallup).toBe(false);
   });
 
   it('formación = plantilla del coach (uuid) → trae coachFormation', async () => {

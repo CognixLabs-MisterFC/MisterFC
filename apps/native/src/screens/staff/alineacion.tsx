@@ -14,6 +14,7 @@ import {
   setLineupFormationFromClient,
   setLineupOfficialFromClient,
   setLineupVisibilityFromClient,
+  upsertCallupDecisionFromClient,
   upsertLineupPositionFromClient,
   type DropTarget,
   type Formation,
@@ -27,6 +28,7 @@ import { useIsOnline } from '@/data/connectivity';
 import { invalidateAfterWrite } from '@/data/cache-resources';
 import { OfflineBanner, LoadingScreen, EmptyState, ScreenTitle } from '@/ui/feedback';
 import { LineupBoard, type DropTargetLite } from '@/ui/lineup-field';
+import { actionFor, resolveTap, type BoardAction, type TapTarget } from '@/lineup/editor-acciones';
 import { MatchPickerScreen } from '@/screens/staff/match-picker';
 import { useTranslations } from '@/locale/provider';
 import { formatShortDateTime } from '@/lib/format-date';
@@ -43,6 +45,10 @@ import { BRAND } from '@/theme';
  * (`canManage`/RLS): un rechazo llega como `forbidden` y se maneja con gracia. Caché
  * event-scoped (`alineacion.${eventId}`), lectura offline como el resto.
  */
+
+/** Motivos de descarte: los mismos de la web (`alineacion.out_reason.*`). */
+const DISCARD_REASONS = ['tecnico', 'fisico', 'disciplinario', 'personal'] as const;
+type DiscardReason = (typeof DISCARD_REASONS)[number];
 
 const ROLE_TO_SHORT: Record<string, string> = {
   GK: 'goalkeeper',
@@ -69,10 +75,15 @@ export function AlineacionScreen({ eventId }: { eventId: string | null }) {
   // Estado local editable (semilla desde lo GUARDADO; se resiembra en cada fetch).
   const [positions, setPositions] = useState<PositionAssignment[]>([]);
   const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(new Set());
-  const [hover, setHover] = useState<{ code: string | null; bench: boolean }>({
-    code: null,
-    bench: false,
-  });
+  const [hover, setHover] = useState<{
+    code: string | null;
+    bench: boolean;
+    discarded?: boolean;
+  }>({ code: null, bench: false });
+  // Punto 3: jugador seleccionado por toque. Punto 4: descarte pendiente de motivo.
+  const [selected, setSelected] = useState<string | null>(null);
+  const [pendingDiscard, setPendingDiscard] = useState<string | null>(null);
+  const [discardReason, setDiscardReason] = useState<DiscardReason>('tecnico');
   const [busyFormation, setBusyFormation] = useState(false);
   const [busyShare, setBusyShare] = useState(false);
   const [busyCreate, setBusyCreate] = useState(false);
@@ -87,6 +98,8 @@ export function AlineacionScreen({ eventId }: { eventId: string | null }) {
     setSeeded(data);
     setPositions(data?.positions ?? []);
     setErrorKey(null);
+    setSelected(null);
+    setPendingDiscard(null);
   }
 
   const lineupId = data?.lineupId ?? null;
@@ -139,8 +152,8 @@ export function AlineacionScreen({ eventId }: { eventId: string | null }) {
     [lineupId],
   );
 
-  const onDrop = useCallback(
-    (playerId: string, target: DropTargetLite) => {
+  const onMove = useCallback(
+    (playerId: string, target: { kind: 'field'; slotCode: string } | { kind: 'bench' }) => {
       if (!editable) return;
       const prev = positions;
       const { next, changed } = applyDrop(prev, { playerId, target: target as DropTarget }, formation);
@@ -160,6 +173,61 @@ export function AlineacionScreen({ eventId }: { eventId: string | null }) {
     },
     [editable, positions, formation, format, persist],
   );
+
+  // Punto 4 — descartar / reincluir desde la alineación: la decisión de convocatoria
+  // (core la propaga a todas las alineaciones del partido), y se relee lo guardado.
+  const writeDecision = useCallback(
+    async (playerId: string, decision: 'called_up' | 'discarded', reason: string | null) => {
+      if (!editable || !eventId) return;
+      setErrorKey(null);
+      setSavingIds(new Set([playerId]));
+      const r = await upsertCallupDecisionFromClient(supabase, {
+        event_id: eventId,
+        player_id: playerId,
+        decision,
+        reason,
+      });
+      setSavingIds(new Set());
+      if (!r.ok) {
+        setErrorKey(
+          r.error === 'forbidden' ? 'alineacion.errors.forbidden' : 'alineacion.errors.generic',
+        );
+        return;
+      }
+      refresh();
+      void invalidateAfterWrite('upsertCallupDecision');
+      void invalidateAfterWrite('setLineup');
+    },
+    [editable, eventId, refresh],
+  );
+
+  const discardedIds = new Set((data?.discarded ?? []).map((d) => d.playerId));
+  const actionCtx = {
+    isDiscarded: (pid: string) => discardedIds.has(pid),
+    writesCallup: data?.writesCallup ?? false,
+  };
+
+  const run = (action: BoardAction | null) => {
+    if (!action) return;
+    if (action.kind === 'move') onMove(action.playerId, action.target);
+    else if (action.kind === 'discard') {
+      setDiscardReason('tecnico');
+      setPendingDiscard(action.playerId);
+    } else void writeDecision(action.playerId, 'called_up', null);
+  };
+
+  const onDrop = (playerId: string, target: DropTargetLite) => {
+    if (!editable) return;
+    setSelected(null);
+    run(actionFor(playerId, target, actionCtx));
+  };
+
+  const onTap = (tap: TapTarget) => {
+    if (!editable) return;
+    const r = resolveTap(selected, tap, actionCtx);
+    setSelected(r.selected);
+    run(r.action);
+  };
 
   // Cambiar formación (escritura, write-guard): réplica de la web (Fix #8) — fija la
   // formación y VACÍA el campo (todos al banquillo) para que el coach coloque a mano.
@@ -319,6 +387,13 @@ export function AlineacionScreen({ eventId }: { eventId: string | null }) {
   const dorsalOf = (pid: string): number | null => rosterById.get(pid)?.dorsal ?? null;
   const slotLabelOf = (_code: string, role: string): string =>
     t(`alineacion.pos_short.${ROLE_TO_SHORT[role] ?? 'midfielder'}`);
+  // Motivo de descarte: el de la lista, traducido; otro texto libre, tal cual.
+  const reasonLabel = (reason: string | null): string | null =>
+    reason == null
+      ? null
+      : (DISCARD_REASONS as readonly string[]).includes(reason)
+        ? t(`alineacion.out_reason.${reason}`)
+        : reason;
 
   const formationLabel =
     (data.formationCode && getFormation(data.formationCode)?.label) ??
@@ -486,11 +561,88 @@ export function AlineacionScreen({ eventId }: { eventId: string | null }) {
               onDrop={onDrop}
               hoverCode={hover.code}
               hoverBench={hover.bench}
+              hoverDiscarded={hover.discarded ?? false}
               onHoverChange={setHover}
+              selectedId={selected}
+              onTap={onTap}
+              discarded={
+                data.writesCallup
+                  ? data.discarded.map((d) => ({
+                      playerId: d.playerId,
+                      label: labelOf(d.playerId),
+                      dorsal: dorsalOf(d.playerId),
+                      note: reasonLabel(d.reason),
+                    }))
+                  : null
+              }
+              discardedTitle={t('alineacion.discarded_panel')}
+              discardedEmptyText={t('alineacion.discarded_empty')}
+              discardedHint={t('alineacion.discarded_hint')}
             />
 
+            {/* Punto 4 — motivo del descarte, como el diálogo de la web. */}
+            {pendingDiscard ? (
+              <View className="gap-2 rounded-2xl border border-red-200 bg-red-50 p-4">
+                <Text className="text-sm font-semibold text-[#0F1B2E]">
+                  {t('alineacion.discard_reason_title')} · {labelOf(pendingDiscard)}
+                </Text>
+                <Text className="text-xs text-zinc-500">{t('alineacion.discard_reason_body')}</Text>
+                <View className="flex-row flex-wrap gap-2">
+                  {DISCARD_REASONS.map((r) => {
+                    const on = r === discardReason;
+                    return (
+                      <Pressable
+                        key={r}
+                        onPress={() => setDiscardReason(r)}
+                        className="rounded-full px-3 py-1.5 active:opacity-70"
+                        style={{
+                          backgroundColor: on ? '#3f3f46' : '#fff',
+                          borderWidth: on ? 0 : 1,
+                          borderColor: '#e4e4e7',
+                        }}
+                      >
+                        <Text
+                          className={
+                            on ? 'text-xs font-semibold text-white' : 'text-xs text-zinc-600'
+                          }
+                        >
+                          {t(`alineacion.out_reason.${r}`)}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <View className="flex-row justify-end gap-2">
+                  <Pressable
+                    onPress={() => setPendingDiscard(null)}
+                    className="rounded-full border border-zinc-200 bg-white px-3 py-1.5 active:opacity-70"
+                  >
+                    <Text className="text-xs text-zinc-600">{t('alineacion.cancel')}</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={!editable}
+                    onPress={() => {
+                      const pid = pendingDiscard;
+                      setPendingDiscard(null);
+                      void writeDecision(pid, 'discarded', discardReason);
+                    }}
+                    className="rounded-full bg-red-600 px-3 py-1.5 active:opacity-70"
+                    style={{ opacity: editable ? 1 : 0.4 }}
+                  >
+                    <Text className="text-xs font-semibold text-white">
+                      {t('alineacion.discard_confirm')}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : null}
+
             <Text className="text-center text-[11px] text-zinc-400">
-              {editable ? t('alineacion.edit_hint') : t('alineacion.readonly_hint')}
+              {!editable
+                ? t('alineacion.readonly_hint')
+                : selected
+                  ? t('alineacion.app_tap_selected', { name: labelOf(selected) })
+                  : t('alineacion.edit_hint')}
             </Text>
           </>
         )}

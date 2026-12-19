@@ -3420,7 +3420,7 @@
     "formation": "Formación",
     "no_permission": "No tienes permiso para editar esta alineación.",
     "official": "Oficial",
-    "edit_hint": "Arrastra a un jugador a un hueco, a otro (cambio) o al banquillo.",
+    "edit_hint": "Toca a un jugador y luego dónde va, o arrástralo: a un hueco, a otro (cambio), al banquillo o a Descartados.",
     "none_yet": "Aún no hay alineación para este partido",
     "offline_write": "Sin conexión: la alineación es de solo lectura.",
     "pick_match": "Abre un partido y pulsa «Ver alineación»",
@@ -3430,7 +3430,8 @@
     "create_cta": "Crear alineación",
     "create_hint": "Se creará el Plan A con los convocados en el banquillo.",
     "create_no_permission": "No tienes permiso para crear la alineación de este partido.",
-    "create_seed_failed": "La alineación se ha creado, pero el banquillo ha quedado vacío: no hemos podido colocar a los convocados. Ábrela en la web para completarla."
+    "create_seed_failed": "La alineación se ha creado, pero el banquillo ha quedado vacío: no hemos podido colocar a los convocados. Ábrela en la web para completarla.",
+    "app_tap_selected": "{name}: toca dónde va (un hueco, otro titular, el banquillo o Descartados). Tócalo otra vez para soltarlo."
   },
   "formaciones": {
     "title": "Mis formaciones",

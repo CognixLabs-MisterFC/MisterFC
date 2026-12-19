@@ -15,7 +15,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../supabase/types';
 import { isManageableMatchType } from '../events/types';
-import { callupEventIdFor } from '../events/aggregation';
+import { callupEventIdFor, lineupWritesCallup } from '../events/aggregation';
 import { getFormation } from './formations';
 import type { PositionAssignment, LineupLocation, TeamFormat } from './types';
 import type { CoachFormation, CoachFormationPosition } from './coach-formations';
@@ -67,6 +67,17 @@ export type LineupView = {
   /** Autoridad de EDICIÓN (helper SQL user_can_manage_lineup) — para 8b. La
    * LECTURA no se gatea con esto (el candado es la RLS). */
   canManage: boolean;
+  /**
+   * Descartados del partido (decisión de convocatoria; en un partido de torneo, la
+   * de la cabecera), con su motivo. Para la zona «Descartados» del editor de la app
+   * (punto 4 de la ronda de pruebas, 18-12-2026), como el panel de la web.
+   */
+  discarded: { playerId: string; reason: string | null }[];
+  /**
+   * ¿La alineación puede escribir la convocatoria (descartar / reincluir)? No en un
+   * partido de torneo: su plantilla se gestiona en la cabecera (`lineupWritesCallup`).
+   */
+  writesCallup: boolean;
 };
 
 export async function getLineupForEventFromClient(
@@ -115,13 +126,12 @@ export async function getLineupForEventFromClient(
   const callupEventId = callupEventIdFor(event);
   const { data: decisionRows } = await supabase
     .from('callup_decisions')
-    .select('player_id, decision')
+    .select('player_id, decision, reason')
     .eq('event_id', callupEventId);
-  const discardedSet = new Set(
-    (decisionRows ?? [])
-      .filter((d) => (d.decision as string) === 'discarded')
-      .map((d) => d.player_id as string),
-  );
+  const discarded = (decisionRows ?? [])
+    .filter((d) => (d.decision as string) === 'discarded')
+    .map((d) => ({ playerId: d.player_id as string, reason: (d.reason as string | null) ?? null }));
+  const discardedSet = new Set(discarded.map((d) => d.playerId));
 
   // Alineaciones del evento (oficial primero). READ-ONLY: no auto-crea nada.
   const { data: lineupRows } = await supabase
@@ -277,6 +287,8 @@ export async function getLineupForEventFromClient(
     positions,
     roster,
     canManage,
+    discarded,
+    writesCallup: lineupWritesCallup(event),
   };
 }
 

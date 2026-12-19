@@ -3420,7 +3420,7 @@
     "formation": "Formation",
     "no_permission": "You can’t edit this lineup.",
     "official": "Official",
-    "edit_hint": "Drag a player onto an empty slot, onto another (swap) or to the bench.",
+    "edit_hint": "Tap a player and then where they go, or drag them: to a slot, onto another (swap), to the bench or to Discarded.",
     "none_yet": "No lineup yet for this match",
     "offline_write": "Offline: the lineup is read-only.",
     "pick_match": "Open a match and tap “View lineup”",
@@ -3430,7 +3430,8 @@
     "create_cta": "Create lineup",
     "create_hint": "Plan A will be created with the called-up players on the bench.",
     "create_no_permission": "You don't have permission to create this match's lineup.",
-    "create_seed_failed": "The lineup was created, but the bench is empty: we couldn't place the called-up players. Open it on the web to finish it."
+    "create_seed_failed": "The lineup was created, but the bench is empty: we couldn't place the called-up players. Open it on the web to finish it.",
+    "app_tap_selected": "{name}: tap where they go (a slot, another starter, the bench or Discarded). Tap them again to let go."
   },
   "formaciones": {
     "title": "My formations",
