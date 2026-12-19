@@ -90,5 +90,7 @@ export type {
   VeredictoEquipo,
 } from './importar';
 
+export * from './fuentes/index';
+
 export { permisoImportarFfcv } from './permiso';
 export type { ActorFfcv, PermisoFfcv } from './permiso';
