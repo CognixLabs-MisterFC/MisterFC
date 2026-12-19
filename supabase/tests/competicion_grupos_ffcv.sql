@@ -15,6 +15,8 @@
 -- Casos:
 --   T1. CONTROL POSITIVO de escritura: el superadmin crea G y G2, un partido jugado de G,
 --       su clasificación (2 filas) y sanciones de dos equipos de G (2 del 9001, 1 del 9100).
+--       Y crea G3, un grupo SIN ningún equipo vinculado, y lo lee: él descarga antes de que
+--       haya equipo, y su acceso por `user_role_in_club` no le llega a un grupo sin equipo.
 --   T2. Club A lee G, su partido, su clasificación y sus sanciones, con CADA rol que lo ve:
 --       director, familia (rol `jugador`) y seguidor del club (sin membership) → 1/1/2/3.
 --   T3. Club B (otro grupo) y club C (otra temporada) leen 0 de G. Antes, cada uno lee SU
@@ -120,7 +122,14 @@ begin
     '[{"person_kind":"delegado","person_name":"Delegado Rival"}]'::jsonb) into n;
   if n <> 1 then raise exception 'FAIL[T1]: la sanción del 9100 debía entrar (devolvió %)', n; end if;
 
-  raise notice 'T1 ok: el superadmin crea 2 grupos, sus partidos, una clasificación de 2 y 3 sanciones';
+  insert into public.ffcv_groups (id, season_code, competition_code, group_code) values
+    ('c0e60000-0000-4000-8000-000000000003', '22', '100', '298');
+  select count(*) into n from public.ffcv_groups where id = 'c0e60000-0000-4000-8000-000000000003';
+  if n <> 1 then
+    raise exception 'FAIL[T1]: el superadmin debía leer un grupo sin equipo vinculado (filas=%)', n;
+  end if;
+
+  raise notice 'T1 ok: el superadmin crea 3 grupos (uno sin equipo, y lo lee), sus partidos, una clasificación de 2 y 3 sanciones';
 end $$;
 
 -- ══════════ T2 · club A lee G con cada rol que lo ve ══════════
