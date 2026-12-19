@@ -316,6 +316,8 @@ const STAFF_HIDDEN: MenuDef[] = [
   // Bloque de informes — asistencia o minutos de un equipo (?teamId&kind), desde la
   // ficha del equipo. href:null o saldría como pestaña.
   { name: 'cuadricula', labelKey: 'nav.equipos' },
+  // Punto 1 — «Nuevo evento» (un evento suelto de un equipo), desde el Calendario.
+  { name: 'evento-nuevo', labelKey: 'nav.calendario' },
 ];
 
 const DIRECTION_MENU: MenuDef[] = [
@@ -344,6 +346,8 @@ const DIRECTION_HIDDEN: MenuDef[] = [
   { name: 'mensaje-nuevo', labelKey: 'nav.mensajes' },
   // O2-12 — hilo 1:1 privado entre staff en dirección (dirección también es staff).
   { name: 'mensaje-staff', labelKey: 'nav.mensajes' },
+  // Punto 1 — «Nuevo evento» (un evento suelto de un equipo), desde Próximos eventos.
+  { name: 'evento-nuevo', labelKey: 'nav.calendario' },
   // O2-11a-2 — fichas club-wide (alcanzadas por navegación con parámetros).
   { name: 'jugador', labelKey: 'nav.jugadores' },
   { name: 'coach', labelKey: 'nav.cuerpo_tecnico' },

@@ -2259,6 +2259,22 @@
       "resumen_relleno": "{n} with a provisional time (9:00), waiting for the FFCV to confirm it",
       "aviso_repaso": "It updates the date, time and ground of existing fixtures, because the FFCV changes them every week. What you write in MisterFC — notes, callups and attendance — is left untouched.",
       "reintentar": "Retry the {n} that failed"
+    },
+    "app_new": {
+      "date": "Date",
+      "pick_date": "Choose date",
+      "pick_time": "Choose time",
+      "no_end": "No end time",
+      "no_teams": "You have no teams to create events for.",
+      "created": "Event created",
+      "offline": "It couldn't be sent. Check your connection and try again.",
+      "errors": {
+        "team_required": "Choose the team.",
+        "title_required": "Enter a title.",
+        "date_required": "Choose the date.",
+        "start_required": "Choose the start time.",
+        "end_before_start": "The end time can't be before the start time."
+      }
     }
   },
   "pdf": {

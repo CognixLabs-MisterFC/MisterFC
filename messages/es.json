@@ -2259,6 +2259,22 @@
       "resumen_relleno": "{n} con hora provisional (9:00), a la espera de que la FFCV la confirme",
       "aviso_repaso": "Actualiza la fecha, la hora y el campo de los partidos que ya existen, porque la FFCV los cambia cada semana. Lo que escribís en MisterFC —notas, convocatorias y asistencia— no se toca.",
       "reintentar": "Reintentar los {n} que fallaron"
+    },
+    "app_new": {
+      "date": "Fecha",
+      "pick_date": "Elegir fecha",
+      "pick_time": "Elegir hora",
+      "no_end": "Sin hora de fin",
+      "no_teams": "No tienes equipos en los que crear eventos.",
+      "created": "Evento creado",
+      "offline": "No se ha podido enviar. Comprueba la conexión e inténtalo de nuevo.",
+      "errors": {
+        "team_required": "Elige el equipo.",
+        "title_required": "Escribe un título.",
+        "date_required": "Elige la fecha.",
+        "start_required": "Elige la hora de inicio.",
+        "end_before_start": "La hora de fin no puede ser anterior a la de inicio."
+      }
     }
   },
   "pdf": {

@@ -14,7 +14,11 @@ import { staffEventTarget } from '@/notifications/feed-target';
  *
  * Bug 17 — `staffEventTarget` para que las filas enruten a rutas del área STAFF
  * (entrenamiento→pasar lista, partido→convocatoria del staff) en vez de a `/family/…`.
+ *
+ * Punto 1 — botón «Nuevo evento» (un evento suelto de uno de SUS equipos).
  */
 export default function Screen() {
-  return <CalendarShell eventTarget={staffEventTarget} teamFilter />;
+  return (
+    <CalendarShell eventTarget={staffEventTarget} teamFilter newEventHref="/staff/evento-nuevo" />
+  );
 }
