@@ -5421,7 +5421,8 @@
     "err_regulation": "There are periods left to play: the match can't be finished yet.",
     "err_closed": "The match is already finished. Reopen it to change the clock.",
     "err_not_live": "The match isn't live. Start it to move the clock.",
-    "err_generic": "We couldn't save the clock change. Try again."
+    "err_generic": "We couldn't save the clock change. Try again.",
+    "stats_unavailable": "Could not load the minutes."
   },
   "directo_entry": {
     "cancel": "Cancel",

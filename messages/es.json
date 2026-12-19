@@ -5421,7 +5421,8 @@
     "err_regulation": "Quedan periodos por jugar: no se puede finalizar el partido todavía.",
     "err_closed": "El partido ya está finalizado. Reábrelo para cambiar el reloj.",
     "err_not_live": "El partido no está en directo. Empiézalo para mover el reloj.",
-    "err_generic": "No hemos podido guardar el cambio del reloj. Inténtalo otra vez."
+    "err_generic": "No hemos podido guardar el cambio del reloj. Inténtalo otra vez.",
+    "stats_unavailable": "No se pudieron cargar los minutos."
   },
   "directo_entry": {
     "cancel": "Cancelar",
