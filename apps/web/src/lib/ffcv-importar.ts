@@ -315,18 +315,19 @@ export async function descargarLote(cuerpo: {
   });
 
   // Los contadores se suman en la fila. En serie: el navegador manda un lote tras otro.
+  // Nacen NULL (la columna no tiene default): NULL es «aún no ha sumado nada».
   const suma = sumaDelLote(resumenes);
   const primerFallo = resumenes.find((r) => r.fallo)?.fallo;
   const { error } = await ctx.supabase
     .from('ffcv_sync_runs')
     .update({
-      teams_ok: run.teams_ok + suma.teams_ok,
-      teams_failed: run.teams_failed + suma.teams_failed,
-      read_count: run.read_count + suma.read_count,
-      created: run.created + suma.created,
-      updated: run.updated + suma.updated,
-      unchanged: run.unchanged + suma.unchanged,
-      omitted: run.omitted + suma.omitted,
+      teams_ok: (run.teams_ok ?? 0) + suma.teams_ok,
+      teams_failed: (run.teams_failed ?? 0) + suma.teams_failed,
+      read_count: (run.read_count ?? 0) + suma.read_count,
+      created: (run.created ?? 0) + suma.created,
+      updated: (run.updated ?? 0) + suma.updated,
+      unchanged: (run.unchanged ?? 0) + suma.unchanged,
+      omitted: (run.omitted ?? 0) + suma.omitted,
       error: run.error ?? (primerFallo ? JSON.stringify(primerFallo).slice(0, 500) : null),
     })
     .eq('id', run.id);
@@ -354,11 +355,11 @@ export async function terminarDescarga(cuerpo: {
   if (typeof sinRespuesta !== 'number' || !Number.isInteger(sinRespuesta) || sinRespuesta < 0) {
     return { ok: false, error: 'invalid' };
   }
-  const fallidos = run.teams_failed + sinRespuesta;
+  const fallidos = (run.teams_failed ?? 0) + sinRespuesta;
   const { error } = await c.ctx.supabase
     .from('ffcv_sync_runs')
     .update({
-      status: estadoFinal(run.teams_ok, fallidos),
+      status: estadoFinal(run.teams_ok ?? 0, fallidos),
       finished_at: new Date().toISOString(),
       teams_failed: fallidos,
       error:

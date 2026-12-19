@@ -5045,7 +5045,7 @@
         "preparando": "Preparing the download…",
         "equipo_hecho": "{leidos} read, {creados} new, {actualizados} updated, {iguales} unchanged",
         "equipo_jugados": "{n, plural, one {# played match left untouched} other {# played matches left untouched}}",
-        "equipo_omitidos": "{n} skipped",
+        "equipo_omitidos": "{n, plural, one {# skipped} other {# skipped}}",
         "saltados": "Not linked to the FFCV or without a group, not downloaded: {equipos}.",
         "aviso_registro": "The matches were written, but the download log could not be updated.",
         "fin": "Download finished."
