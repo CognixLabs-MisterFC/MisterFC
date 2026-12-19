@@ -37,7 +37,10 @@
 export type ActorFfcv = {
   /** ¿Hay sesión? (sin ella la respuesta es 401, no 403.) */
   haySesion: boolean;
-  /** ¿Hay club activo? El botón es de la web: sin club no hay qué importar. */
+  /**
+   * ¿Hay club? Desde el 19-12-2026 es el club elegido en el portal de /platform (que no
+   * tiene club activo): existe y se puede leer. Sin club no hay qué importar.
+   */
   hayClubActivo: boolean;
   /** `is_superadmin()`: la única fuente de verdad. */
   esSuperadmin: boolean;

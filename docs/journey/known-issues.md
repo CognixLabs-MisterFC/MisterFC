@@ -138,9 +138,9 @@ pgTAP, no un cambio de pantalla.
   filas en las 20 tablas que apuntan a `events`, y su id no aparecía en ninguna otra tabla
   de `public`). Jose autorizó borrarlos; ensayo con ROLLBACK, COMMIT y verificación en
   frío: los eventos pasaron de 1757 a 1754 y no queda ningún «Descansa».
-- **Sigue abierto**: el botón viejo los vuelve a crear si se pulsa, hasta que salga.
-- **Por qué no se arregló ahí**: es el camino del botón viejo, que sale con la pantalla de
-  `/platform`. Las dos fuentes nuevas (`ffcv/fuentes/`) ya lo filtran con `esDescanso`.
+- **Cerrado el 19-12-2026** con la pantalla de `/platform`: el botón de Calendario sale, y
+  el portal lee por las dos fuentes nuevas (`ffcv/fuentes/`), que lo filtran con
+  `esDescanso` (probado en `fuentes.test.ts`).
 
 ---
 
