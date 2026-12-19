@@ -3,6 +3,9 @@ import {
   isMatchGoal,
   isOwnGoal,
   canBeOwnGoal,
+  isRivalOwnGoal,
+  canBeRivalOwnGoal,
+  rivalActorLabel,
   computeScore,
   computeShootout,
   isPenaltyOutcome,
@@ -164,5 +167,62 @@ describe('integración 7.8 — penalti marcado = gol del jugador; tanda no', () 
     const a = rows[0]!;
     expect(a.goals).toBe(2); // 1 gol + 1 penalti marcado (el parado y la tanda no)
     expect(a.playedMinutes).toBe(90); // titular todo el partido; los penaltis no tocan minutos
+  });
+});
+
+describe('isRivalOwnGoal — el autogol DEL RIVAL, espejo del nuestro', () => {
+  it('gol NUESTRO, sin jugador y con dorsal: es autogol del rival', () => {
+    expect(isRivalOwnGoal({ side: 'own', type: 'goal', playerId: null, rivalDorsal: 4 })).toBe(
+      true,
+    );
+  });
+
+  it('un gol nuestro CON jugador no lo es (aunque llegara un dorsal)', () => {
+    expect(isRivalOwnGoal({ side: 'own', type: 'goal', playerId: 'p1', rivalDorsal: null })).toBe(
+      false,
+    );
+    expect(isRivalOwnGoal({ side: 'own', type: 'goal', playerId: 'p1', rivalDorsal: 4 })).toBe(
+      false,
+    );
+  });
+
+  it('un gol nuestro sin jugador NI dorsal tampoco (no hay autor que rotular)', () => {
+    expect(isRivalOwnGoal({ side: 'own', type: 'goal', playerId: null, rivalDorsal: null })).toBe(
+      false,
+    );
+  });
+
+  it('el gol del rival por dorsal NO es autogol del rival: el bando decide', () => {
+    expect(isRivalOwnGoal({ side: 'rival', type: 'goal', playerId: null, rivalDorsal: 4 })).toBe(
+      false,
+    );
+  });
+
+  it('solo goal: una falta nuestra sin jugador no lo es', () => {
+    expect(isRivalOwnGoal({ side: 'own', type: 'foul', playerId: null, rivalDorsal: 4 })).toBe(
+      false,
+    );
+  });
+});
+
+describe('rivalActorLabel — el actor del rival en el acta', () => {
+  it('con dorsal: #dorsal', () => {
+    expect(rivalActorLabel(7)).toBe('#7');
+  });
+
+  // El fuera de juego del rival se apunta en un toque, SIN dorsal (decisión del
+  // 19-12-2026). «#?» o «#null» dirían que falta un dato que nadie pidió.
+  it('sin dorsal: vacío, ni «#?» ni «#null»', () => {
+    expect(rivalActorLabel(null)).toBe('');
+    expect(rivalActorLabel(undefined)).toBe('');
+  });
+});
+
+describe('canBeRivalOwnGoal — ¿se puede OFRECER el dorsal rival en esta fila?', () => {
+  it('solo en un GOL nuestro', () => {
+    expect(canBeRivalOwnGoal({ side: 'own', type: 'goal' })).toBe(true);
+    expect(canBeRivalOwnGoal({ side: 'rival', type: 'goal' })).toBe(false);
+    expect(canBeRivalOwnGoal({ side: 'own', type: 'penalty' })).toBe(false);
+    expect(canBeRivalOwnGoal({ side: 'own', type: 'yellow_card' })).toBe(false);
   });
 });

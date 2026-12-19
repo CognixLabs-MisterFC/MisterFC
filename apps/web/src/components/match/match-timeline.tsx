@@ -11,6 +11,7 @@
  */
 
 import { getTranslations } from 'next-intl/server';
+import { isRivalOwnGoal, rivalActorLabel } from '@misterfc/core';
 import { cn } from '@/lib/utils';
 
 export type MatchTimelineEntry = {
@@ -78,6 +79,12 @@ export async function MatchTimeline({
   }
 
   function actorText(e: MatchTimelineEntry): string | null {
+    // AUTOGOL DEL RIVAL (mig 20261134000000): gol NUESTRO con el dorsal de quien lo
+    // metió en su puerta. Esta entrada no lleva `playerId`, y no le hace falta: el
+    // CHECK `actor_by_side` solo deja dorsal en una fila nuestra si es un gol SIN
+    // jugador, así que una fila propia con dorsal ya es eso.
+    if (isRivalOwnGoal({ side: e.side, type: e.type, playerId: null, rivalDorsal: e.rivalDorsal }))
+      return `${t('own_goal')} · ${rivalActorLabel(e.rivalDorsal)}`;
     if (e.side === 'rival')
       return e.rivalDorsal != null ? `#${e.rivalDorsal}` : null;
     return e.playerLabel;

@@ -4,7 +4,7 @@ import { MANAGEABLE_MATCH_TYPES } from '../events/types';
 import { getFormation, defaultLineupDraft } from '../lineups/formations';
 import type { TeamFormat } from '../lineups/types';
 import { getSportingNamesFromClient } from '../player-profile/sporting-names';
-import { computeScore, isOwnGoal } from './score';
+import { computeScore, isOwnGoal, isRivalOwnGoal, rivalActorLabel } from './score';
 import { aggregateMatchTeamStats, type MatchTeamStats } from './team-events';
 import { asPeriodCount, type ClockPeriod, type PeriodCount, type PeriodKind } from './clock';
 
@@ -43,6 +43,9 @@ export type DetailEvent = {
    * AUTOGOL: un gol del rival marcado por los nuestros (`isOwnGoal`). Entonces el
    * `label` NO es un dorsal, es el nombre de nuestro jugador — y cada pantalla pone
    * su marca («p.p.») con su propio idioma, porque core no guarda textos de UI.
+   * También el ESPEJO (`isRivalOwnGoal`, mig 20261134000000): un gol nuestro metido
+   * por uno del rival, y entonces el `label` es su `#dorsal`. El `side` dice de quién
+   * es el gol en el marcador; esta marca solo dice «en propia puerta».
    */
   ownGoal: boolean;
   /**
@@ -289,13 +292,22 @@ export async function getMatchDetailFromClient(
     // El autogol es del rival en el marcador y NUESTRO en el acta: lleva el nombre
     // de quien lo marcó, no un dorsal que no existe.
     const autogol = isOwnGoal({ side: r.side, type: r.type, playerId: r.player_id });
+    // Y el espejo (mig 20261134000000): gol NUESTRO metido por uno del rival. Lleva
+    // su dorsal, no un «—» de jugador que no hay.
+    const autogolRival = isRivalOwnGoal({
+      side: r.side,
+      type: r.type,
+      playerId: r.player_id,
+      rivalDorsal: r.rival_dorsal,
+    });
     const nombre = own?.last_name || own?.first_name || '—';
     return {
       id: r.id,
       side: r.side,
       type: r.type,
-      label: r.side === 'rival' && !autogol ? `#${r.rival_dorsal ?? '?'}` : nombre,
-      ownGoal: autogol,
+      label:
+        (r.side === 'rival' && !autogol) || autogolRival ? rivalActorLabel(r.rival_dorsal) : nombre,
+      ownGoal: autogol || autogolRival,
       outcome: r.metadata?.outcome ?? null,
       clockSeconds: r.clock_seconds,
       displayMinute: r.display_minute,

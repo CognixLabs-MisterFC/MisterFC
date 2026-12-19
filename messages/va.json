@@ -5427,10 +5427,6 @@
   "directo_entry": {
     "cancel": "Cancel·lar",
     "player": "Jugador",
-    "type_goal": "Gol",
-    "type_red": "Roja",
-    "type_sub": "Canvi",
-    "type_yellow": "Groga",
     "failed": "{count, plural, one {# no s’ha pogut guardar} other {# no s’han pogut guardar}}",
     "no_bench": "No hi ha suplents disponibles",
     "no_field_players": "No hi ha jugadors al camp",
@@ -5442,9 +5438,9 @@
     "retry": "Reintenta",
     "rival_dorsal": "Dorsal del rival (1–99)",
     "title": "Registrar esdeveniment",
-    "type_rival": "Gol rival",
     "unsynced": "Sense pujar",
-    "discard": "Descartar"
+    "discard": "Descartar",
+    "col_own": "Propi"
   },
   "estadisticas_equipo": {
     "player": "Jugador",

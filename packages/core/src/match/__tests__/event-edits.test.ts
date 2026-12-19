@@ -157,9 +157,40 @@ const ref = { event_id: EVENT, id: ROW };
 // ─────────────────────────────────────────────────────────────────────────────
 describe('actorPatchFor · qué se puede cambiar en ESTA fila', () => {
   it('evento propio: cambia el jugador', () => {
-    expect(actorPatchFor({ side: 'own', type: 'goal' }, { player_id: PLAYER })).toEqual({
+    expect(actorPatchFor({ side: 'own', type: 'yellow_card' }, { player_id: PLAYER })).toEqual({
       player_id: PLAYER,
     });
+  });
+
+  // Una tarjeta nuestra NO admite dorsal: la forma 4 del CHECK (mig 20261134000000)
+  // se abre solo para `goal`. Si el dorsal se colara, la base lo rechazaría.
+  it('tarjeta propia: el dorsal se descarta', () => {
+    expect(actorPatchFor({ side: 'own', type: 'yellow_card' }, { rival_dorsal: 9 })).toEqual({});
+  });
+
+  // AUTOGOL DEL RIVAL (mig 20261134000000): el espejo del de abajo. Un gol nuestro
+  // lo marcó uno de los nuestros o uno del rival en su puerta, y el CHECK exige UN
+  // actor: el que sale se apaga.
+  it('gol propio: poner JUGADOR apaga el dorsal (deshace el autogol del rival)', () => {
+    expect(actorPatchFor({ side: 'own', type: 'goal' }, { player_id: PLAYER })).toEqual({
+      player_id: PLAYER,
+      rival_dorsal: null,
+    });
+  });
+
+  it('gol propio: poner DORSAL lo convierte en autogol del rival y apaga el jugador', () => {
+    expect(actorPatchFor({ side: 'own', type: 'goal' }, { rival_dorsal: 4 })).toEqual({
+      rival_dorsal: 4,
+      player_id: null,
+    });
+  });
+
+  // Los dos a la vez es un fallo del llamante: manda el jugador, que es lo que
+  // hacía esta función antes (un gol nuestro ignoraba el dorsal).
+  it('gol propio con jugador Y dorsal: manda el jugador', () => {
+    expect(
+      actorPatchFor({ side: 'own', type: 'goal' }, { player_id: PLAYER, rival_dorsal: 4 }),
+    ).toEqual({ player_id: PLAYER, rival_dorsal: null });
   });
 
   // El CHECK `related_only_sub` prohíbe el segundo jugador fuera de una sustitución.
@@ -216,8 +247,10 @@ describe('actorPatchFor · qué se puede cambiar en ESTA fila', () => {
     });
   });
 
-  it('un dorsal en un evento PROPIO no se aplica', () => {
-    expect(actorPatchFor({ side: 'own', type: 'goal' }, { rival_dorsal: 9 })).toEqual({});
+  // Un GOL propio sí lo admite desde la mig 20261134000000 (autogol del rival, ver
+  // arriba); cualquier otro evento propio, no.
+  it('un dorsal en un evento PROPIO que no es gol no se aplica', () => {
+    expect(actorPatchFor({ side: 'own', type: 'assist' }, { rival_dorsal: 9 })).toEqual({});
   });
 });
 
@@ -349,7 +382,7 @@ describe('updateMatchEventMinuteFromClient', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe('updateMatchEventActorFromClient', () => {
   it('lee la fila y aplica solo lo coherente', async () => {
-    const { client, writes } = makeClient({ row: { side: 'own', type: 'goal' } });
+    const { client, writes } = makeClient({ row: { side: 'own', type: 'yellow_card' } });
     expect(await updateMatchEventActorFromClient(client, { ...ref, player_id: PLAYER })).toEqual({
       ok: true,
     });
@@ -372,13 +405,25 @@ describe('updateMatchEventActorFromClient', () => {
     expect(writes).toHaveLength(0);
   });
 
-  it('pedir un dorsal en un evento propio no escribe nada → invalid', async () => {
-    const { client, writes } = makeClient({ row: { side: 'own', type: 'goal' } });
+  it('pedir un dorsal en un evento propio que no es gol no escribe nada → invalid', async () => {
+    const { client, writes } = makeClient({ row: { side: 'own', type: 'yellow_card' } });
     expect(await updateMatchEventActorFromClient(client, { ...ref, rival_dorsal: 9 })).toEqual({
       ok: false,
       error: 'invalid',
     });
     expect(writes).toHaveLength(0);
+  });
+
+  // El autogol DEL RIVAL (mig 20261134000000) se corrige por aquí: un gol nuestro al
+  // que se le pone dorsal pasa a ser suyo en su puerta, y el jugador se apaga en la
+  // MISMA escritura — si no, la base lo rechazaría por dos autores.
+  it('dorsal en un GOL propio: lo escribe y apaga el jugador en la misma escritura', async () => {
+    const { client, writes } = makeClient({ row: { side: 'own', type: 'goal' } });
+    expect(await updateMatchEventActorFromClient(client, { ...ref, rival_dorsal: 4 })).toEqual({
+      ok: true,
+    });
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.payload).toEqual({ rival_dorsal: 4, player_id: null });
   });
 
   it('sin ningún actor, lo para el esquema', async () => {

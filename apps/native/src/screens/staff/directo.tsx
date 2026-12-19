@@ -9,6 +9,8 @@ import {
   deriveLiveSquad,
   getLiveSquadInputsFromClient,
   isOwnGoal,
+  isRivalOwnGoal,
+  rivalActorLabel,
   currentPeriod,
   addMatchEventFromClient,
   deleteMatchEventFromClient,
@@ -311,15 +313,27 @@ export function DirectoControlScreen({ eventId }: { eventId: string | null }) {
     // El AUTOGOL es del rival en el marcador y nuestro en el acta: lleva el nombre
     // del autor, no un dorsal. Misma regla que el timeline del servidor (core).
     const autogol = isOwnGoal({ side: r.side, type: r.type, playerId: r.player_id });
+    // Y el espejo: gol NUESTRO metido por uno del rival (mig 20261134000000), con su
+    // dorsal. Misma regla que `detail.ts`, para que la fila no cambie de etiqueta al
+    // subir. Lo mismo el rival SIN dorsal (fuera de juego de un toque) y lo nuestro
+    // SIN jugador (córner, falta del rival): «—» como el acta, no «Jugador».
+    const autogolRival = isRivalOwnGoal({
+      side: r.side,
+      type: r.type,
+      playerId: r.player_id,
+      rivalDorsal: r.rival_dorsal,
+    });
     return {
       id: r.id,
       side: r.side,
       type: r.type,
       label:
-        r.side === 'rival' && !autogol
-          ? `#${r.rival_dorsal}`
-          : nameById.get(r.player_id ?? '') || t('directo_entry.player'),
-      ownGoal: autogol,
+        (r.side === 'rival' && !autogol) || autogolRival
+          ? rivalActorLabel(r.rival_dorsal)
+          : r.player_id
+            ? nameById.get(r.player_id) || t('directo_entry.player')
+            : '—',
+      ownGoal: autogol || autogolRival,
       // El resultado del penalti viaja con la fila encolada: `computeScore` cuenta
       // un penalti solo si está marcado, y este marcador se re-deriva de estas
       // filas. Sin esto, el gol de penalti no aparecería hasta que subiera.

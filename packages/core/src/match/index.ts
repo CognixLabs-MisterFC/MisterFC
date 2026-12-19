@@ -107,6 +107,9 @@ export {
   isMatchGoal,
   isOwnGoal,
   canBeOwnGoal,
+  isRivalOwnGoal,
+  canBeRivalOwnGoal,
+  rivalActorLabel,
   computeScore,
   computeShootout,
 } from './score';

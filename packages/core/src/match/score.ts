@@ -95,6 +95,46 @@ export function canBeOwnGoal(ev: { side: string; type: string }): boolean {
   return ev.side === 'rival' && ev.type === 'goal';
 }
 
+/**
+ * ¿Esta fila es un AUTOGOL DEL RIVAL? El espejo de `isOwnGoal`: un gol NUESTRO en el
+ * marcador (`side='own'`) que metió un jugador del RIVAL, identificado por su dorsal y
+ * SIN jugador nuestro. Lo abre el CHECK `match_events_actor_by_side` desde la mig
+ * 20261134000000 (decisión de Jose, 18-12-2026: «sí al autogol del rival que nos
+ * suma: modélalo»), solo para `goal` y nunca con dos autores.
+ *
+ * Igual que el otro, se reconoce por la FORMA de la fila, sin marca en `metadata`:
+ * el marcador ya lo suma bien (va por `side`), y sin `player_id` ningún conteo por
+ * jugador se lo apunta a un niño. Lo que esta regla decide es solo la ETIQUETA: que
+ * el acta diga «En propia · #4» y no «—».
+ */
+export function isRivalOwnGoal(ev: {
+  side: string;
+  type: string;
+  playerId?: string | null;
+  rivalDorsal?: number | null;
+}): boolean {
+  return ev.side === 'own' && ev.type === 'goal' && !ev.playerId && ev.rivalDorsal != null;
+}
+
+/**
+ * ¿Esta fila ADMITE el dorsal de un rival como autor? El espejo de `canBeOwnGoal`: la
+ * pregunta que se hace una pantalla antes de ofrecer «en propia (rival)» al corregir
+ * un gol NUESTRO. Solo `goal`: el CHECK abre la forma 4 solo para él.
+ */
+export function canBeRivalOwnGoal(ev: { side: string; type: string }): boolean {
+  return ev.side === 'own' && ev.type === 'goal';
+}
+
+/**
+ * Etiqueta del actor de una fila del RIVAL: `#dorsal`, o vacía si no lo lleva. Desde
+ * la entrada rápida de dos columnas (punto 6, decisión del 19-12-2026) el fuera de
+ * juego del rival se apunta en UN toque, sin dorsal: «#?» o «#null» en el acta
+ * dirían que falta un dato que nadie pidió.
+ */
+export function rivalActorLabel(dorsal: number | null | undefined): string {
+  return dorsal == null ? '' : `#${dorsal}`;
+}
+
 export interface MatchScore {
   own: number;
   rival: number;

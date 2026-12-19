@@ -139,6 +139,55 @@ describe('getMatchDetailFromClient (B2)', () => {
     expect(d!.events[0]!.label).toBe('García');
   });
 
+  // El ESPEJO (mig 20261134000000): un gol NUESTRO que metió uno del rival en su
+  // puerta. Suma para nosotros, y la etiqueta es su dorsal con la marca de autogol —
+  // no el «—» de un jugador nuestro que no hay.
+  it('AUTOGOL DEL RIVAL: suma para nosotros y sale con el dorsal de quien lo metió', async () => {
+    const sb = mockClient({
+      events: { data: [EVENT_MATCH] },
+      match_state: { data: [{ status: 'closed', live_positions: null }] },
+      match_periods: { data: [] },
+      lineups: { data: [] },
+      lineup_positions: { data: [] },
+      match_events: {
+        data: [
+          {
+            id: 'agr1',
+            side: 'own',
+            type: 'goal',
+            player_id: null,
+            rival_dorsal: 4,
+            clock_seconds: 500,
+            display_minute: 8,
+            period: 'first_half',
+            metadata: {},
+            players: null,
+          },
+          {
+            id: 'off1',
+            side: 'rival',
+            type: 'offside',
+            player_id: null,
+            rival_dorsal: null,
+            clock_seconds: 600,
+            display_minute: 10,
+            period: 'first_half',
+            metadata: {},
+            players: null,
+          },
+        ],
+      },
+    });
+    const d = await getMatchDetailFromClient(sb, 'C1', 'e1');
+    expect(d!.goalsOwn).toBe(1);
+    expect(d!.goalsRival).toBe(0);
+    expect(d!.events[0]!.ownGoal).toBe(true);
+    expect(d!.events[0]!.label).toBe('#4');
+    // Y el fuera de juego del rival de UN toque, sin dorsal: sin «#?».
+    expect(d!.events[1]!.label).toBe('');
+    expect(d!.events[1]!.ownGoal).toBe(false);
+  });
+
   it('sin alineación oficial → hasLineup false, formación por defecto del formato', async () => {
     const sb = mockClient({
       events: { data: [EVENT_MATCH] },

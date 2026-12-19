@@ -113,6 +113,17 @@ pgTAP, no un cambio de pantalla.
   mezclar con nada — un diff de 884 ficheros encima de código revisable es ilegible — y
   en el mismo PR añadir `format:check` al CI. Mientras no esté en CI, esto se queda así.
 
+### La línea de tiempo de Estadísticas (web) no rotula el autogol NUESTRO
+- **Detectado en**: 2026-12-19, al rotular el autogol DEL RIVAL (mig `20261134000000`,
+  punto 6 de la ronda de pruebas) en `apps/web/src/components/match/match-timeline.tsx`.
+- **Qué pasa**: su `actorText` no conoce el autogol de la mig `20261128000000` (gol
+  `side='rival'` con jugador nuestro). Para esa fila cae en la rama del rival, no hay
+  dorsal, y el gol sale **sin autor** y sin la marca «En propia». El marcador no se ve
+  afectado. Las otras pantallas (acta de familias, editor de la línea de tiempo, lista en
+  vivo) sí lo rotulan.
+- **Por qué no se arregló ahí**: no estaba pedido; la entrada no lleva `playerId`, así que
+  hace falta tocar su lectura (`estadisticas/queries.ts`), no solo la etiqueta.
+
 ---
 
 ## Lecciones que valen para cualquier PR

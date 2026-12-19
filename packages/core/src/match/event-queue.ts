@@ -30,6 +30,7 @@ import type { Database } from '../supabase/types';
 import { playerEventClockFields } from './event';
 import type { ClockPeriod } from './clock';
 import type { PenaltyOutcome } from './score';
+import type { CornerSide, FoulKind } from './team-events';
 
 type DbClient = SupabaseClient<Database>;
 
@@ -64,7 +65,7 @@ export interface QueuedMatchEventRow {
    * que además decide el marcador: `isMatchGoal` cuenta un penalti solo si está
    * marcado. Era `Record<string, never>` cuando la paleta no tenía penaltis.
    */
-  metadata: { outcome?: PenaltyOutcome };
+  metadata: { outcome?: PenaltyOutcome; foul_kind?: FoulKind; corner_side?: CornerSide };
 }
 
 /**
@@ -90,7 +91,36 @@ export type QuickEntryInput =
    * marcador, un gol del rival, y para eso ya está `rival_goal`; el detalle se
    * añade desde el formulario de los diez tipos.
    */
-  | { kind: 'penalty'; playerId: string; outcome: PenaltyOutcome };
+  | { kind: 'penalty'; playerId: string; outcome: PenaltyOutcome }
+  // ── Punto 6 de la ronda de pruebas: la paleta en dos columnas, Propio – Rival
+  // (Jose, 18 y 19-12-2026). Cada casilla es UNA de estas entradas.
+  /** Tarjeta del RIVAL, por dorsal. */
+  | { kind: 'rival_card'; card: 'yellow_card' | 'red_card'; dorsal: number }
+  /**
+   * Penalti del RIVAL, por dorsal y con resultado: uno marcado es un gol del rival
+   * en el marcador (`isMatchGoal`), igual que el nuestro lo es para nosotros.
+   */
+  | { kind: 'rival_penalty'; dorsal: number; outcome: PenaltyOutcome }
+  /**
+   * AUTOGOL DEL RIVAL: gol NUESTRO en el marcador, metido por su dorsal. Forma de la
+   * mig 20261134000000 (`isRivalOwnGoal`): `own` + `goal`, sin jugador, con dorsal.
+   */
+  | { kind: 'rival_own_goal'; dorsal: number }
+  /** Córner: a favor (columna Propio) o en contra (columna Rival). Un toque. */
+  | { kind: 'corner'; cornerSide: CornerSide }
+  /** Falta que COMETE nuestro jugador. */
+  | { kind: 'foul_committed'; playerId: string }
+  /**
+   * Falta del RIVAL, en UN toque y sin dorsal (decisión del 19-12: «una falta pasa
+   * cada dos minutos y nadie va a buscar el dorsal en mitad del partido»). En el
+   * modelo es una falta RECIBIDA por nosotros (`side='own'`, `foul_kind='received'`)
+   * —la forma en la que ya la cuentan los contadores de la web— sin receptor.
+   */
+  | { kind: 'rival_foul' }
+  /** Fuera de juego de nuestro jugador. */
+  | { kind: 'offside'; playerId: string }
+  /** Fuera de juego del RIVAL, en UN toque y sin dorsal (misma decisión). */
+  | { kind: 'rival_offside' };
 
 /** Contexto para construir la fila COMPLETA en el instante del toque. */
 export interface BuildEventContext {
@@ -128,7 +158,7 @@ export function buildMatchEventRow(
     period,
     clock_seconds: clockSeconds,
     display_minute: displayMinute,
-    metadata: {} as Record<string, never>,
+    metadata: {} as QueuedMatchEventRow['metadata'],
   };
 
   switch (input.kind) {
@@ -159,6 +189,43 @@ export function buildMatchEventRow(
       };
     case 'own_goal':
       return { ...base, side: 'rival', type: 'goal', player_id: input.playerId };
+    case 'rival_card':
+      return { ...base, side: 'rival', type: input.card, rival_dorsal: input.dorsal };
+    case 'rival_penalty':
+      return {
+        ...base,
+        side: 'rival',
+        type: 'penalty',
+        rival_dorsal: input.dorsal,
+        metadata: { outcome: input.outcome },
+      };
+    // AUTOGOL DEL RIVAL: gol NUESTRO (side) con el dorsal de quien lo metió y sin
+    // jugador. Lo permite el CHECK desde la mig 20261134000000; `isRivalOwnGoal`.
+    case 'rival_own_goal':
+      return { ...base, side: 'own', type: 'goal', rival_dorsal: input.dorsal };
+    // El córner es SIEMPRE una fila nuestra con su bando en `corner_side` (F7.4b):
+    // así lo cuentan `computeTeamEventTallies` y el acta.
+    case 'corner':
+      return {
+        ...base,
+        side: 'own',
+        type: 'corner',
+        metadata: { corner_side: input.cornerSide },
+      };
+    case 'foul_committed':
+      return {
+        ...base,
+        side: 'own',
+        type: 'foul',
+        player_id: input.playerId,
+        metadata: { foul_kind: 'committed' },
+      };
+    case 'rival_foul':
+      return { ...base, side: 'own', type: 'foul', metadata: { foul_kind: 'received' } };
+    case 'offside':
+      return { ...base, side: 'own', type: 'offside', player_id: input.playerId };
+    case 'rival_offside':
+      return { ...base, side: 'rival', type: 'offside' };
   }
 }
 

@@ -5427,10 +5427,6 @@
   "directo_entry": {
     "cancel": "Cancelar",
     "player": "Jugador",
-    "type_goal": "Gol",
-    "type_red": "Roja",
-    "type_sub": "Cambio",
-    "type_yellow": "Amarilla",
     "failed": "{count, plural, one {# no se pudo guardar} other {# no se pudieron guardar}}",
     "no_bench": "No hay suplentes disponibles",
     "no_field_players": "No hay jugadores en el campo",
@@ -5442,9 +5438,9 @@
     "retry": "Reintentar",
     "rival_dorsal": "Dorsal del rival (1–99)",
     "title": "Registrar evento",
-    "type_rival": "Gol rival",
     "unsynced": "Sin subir",
-    "discard": "Descartar"
+    "discard": "Descartar",
+    "col_own": "Propio"
   },
   "estadisticas_equipo": {
     "player": "Jugador",

@@ -5427,10 +5427,6 @@
   "directo_entry": {
     "cancel": "Cancel",
     "player": "Player",
-    "type_goal": "Goal",
-    "type_red": "Red",
-    "type_sub": "Substitution",
-    "type_yellow": "Yellow",
     "failed": "{count, plural, one {# could not be saved} other {# could not be saved}}",
     "no_bench": "No substitutes available",
     "no_field_players": "No players on the pitch",
@@ -5442,9 +5438,9 @@
     "retry": "Retry",
     "rival_dorsal": "Opponent's squad number (1–99)",
     "title": "Record event",
-    "type_rival": "Opponent goal",
     "unsynced": "Not uploaded",
-    "discard": "Discard"
+    "discard": "Discard",
+    "col_own": "Ours"
   },
   "estadisticas_equipo": {
     "player": "Player",
