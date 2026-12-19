@@ -124,6 +124,20 @@ pgTAP, no un cambio de pantalla.
 - **Por qué no se arregló ahí**: no estaba pedido; la entrada no lleva `playerId`, así que
   hace falta tocar su lectura (`estadisticas/queries.ts`), no solo la etiqueta.
 
+### El importador de la FFCV (botón de Calendario) mete el DESCANSO como un partido
+- **Detectado en**: 2026-12-19, al medir la web del club para la fuente `web_club`.
+- **Qué pasa**: la FFCV publica la jornada de descanso como una fila más, con su acta. El
+  Benjamín A la tiene en la jornada 3 (acta 26562916), con rival «Descansa», código de
+  rival `-1` y sin hora. En octubre esa acta se quedó fuera porque no traía hora, y por eso
+  el calendario entero del Benjamín A no entró. Desde la decisión del 13-10 (hora de
+  relleno a las 9:00), `mapearPartido` (`packages/core/src/ffcv/calendario.ts`) la acepta, y
+  el importador crearía el evento «Descansa - Benjamín A» el 01-11-2026.
+- **No medido**: si ese evento existe en producción. Depende de si el botón se lanzó con
+  el Benjamín A después del 13-10, y desde el 19-12 la API contesta 403. Para saberlo:
+  `select id, title from events where ffcv_match_code = '26562916'`.
+- **Por qué no se arregló ahí**: es el camino del botón viejo, que sale con la pantalla de
+  `/platform`. Las dos fuentes nuevas (`ffcv/fuentes/`) ya lo filtran con `esDescanso`.
+
 ---
 
 ## Lecciones que valen para cualquier PR
