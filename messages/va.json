@@ -5378,7 +5378,10 @@
     "error": "No hem pogut guardar el canvi en la convocatòria. Intenta-ho una altra vegada.",
     "pub_err_forbidden": "No tens permís per a publicar esta convocatòria.",
     "pub_err_unauthorized": "La teua sessió ha caducat. Torna a entrar i publica una altra vegada.",
-    "pub_err_generic": "No hem pogut publicar la convocatòria. Intenta-ho una altra vegada."
+    "pub_err_generic": "No hem pogut publicar la convocatòria. Intenta-ho una altra vegada.",
+    "starter": "Titular",
+    "substitute": "Suplent",
+    "week_trainings": "{attended} de {total} entrenaments"
   },
   "cuerpo_direccion": {
     "title": "Cos tècnic de direcció",

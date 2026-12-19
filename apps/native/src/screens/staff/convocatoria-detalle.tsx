@@ -6,6 +6,7 @@ import {
   calledUpOverflow,
   clearCallupDecisionFromClient,
   eventScopedCacheKey,
+  getLineupForEventFromClient,
   getSharedLineupForEventFromClient,
   getStaffCallupDetailFromClient,
   maxCalledUpFor,
@@ -31,6 +32,12 @@ import { useTranslations } from '@/locale/provider';
 import { formatShortDateTime } from '@/lib/format-date';
 import { PublishCallupSheet } from './publish-callup-sheet';
 import { SharedLineupCard } from '@/screens/family/shared-lineup-card';
+import {
+  lineupRoleByPlayer,
+  weekTrainingFor,
+  type LineupRole,
+  type WeeklyTraining,
+} from '@/callups/convocatoria-filas';
 
 /**
  * O2-7b-1/7b-2 — Detalle de convocatoria (staff): VER RESPUESTAS de disponibilidad +
@@ -57,6 +64,10 @@ type CallupView = {
   hasUnpublishedChanges: boolean;
   /** Meta previa (si hay borrador) para prefill de la hoja de publicar. */
   meta: CallupMetaRow | null;
+  /** Entrenos L–V de la semana del partido, «3 de 4» (punto 2). */
+  weeklyTraining: WeeklyTraining;
+  /** Titular/suplente según la alineación del partido (punto 5); {} sin alineación. */
+  lineupRoles: Record<string, LineupRole>;
 };
 
 export function ConvocatoriaStaffDetalleScreen({
@@ -103,6 +114,8 @@ export function ConvocatoriaStaffDetalleScreen({
         asStaffMember: true,
       });
       if (!d) return null;
+      // La alineación solo pone la etiqueta: si no se puede leer, la lista sale igual.
+      const lineup = await getLineupForEventFromClient(sb, { clubId, eventId }).catch(() => null);
       return {
         event: d.event,
         roster: d.roster,
@@ -112,6 +125,8 @@ export function ConvocatoriaStaffDetalleScreen({
         published: d.meta?.published_at != null,
         hasUnpublishedChanges: d.hasUnpublishedChanges,
         meta: d.meta,
+        weeklyTraining: d.weeklyTraining,
+        lineupRoles: lineupRoleByPlayer(lineup?.positions ?? []),
       };
     },
   );
@@ -364,6 +379,9 @@ export function ConvocatoriaStaffDetalleScreen({
             const isDiscarded = decision === 'discarded';
             const response = data.responses[item.id]?.status ?? null;
             const isBusy = busy === item.id;
+            // La caché de antes de este cambio no trae estos campos: sin ellos, nada.
+            const lineupRole = isDiscarded ? undefined : data.lineupRoles?.[item.id];
+            const week = weekTrainingFor(data.weeklyTraining, item.id);
             return (
               <View className="mx-4 my-1 rounded-xl border border-zinc-200 px-3 py-2">
                 <View className="flex-row items-center gap-2">
@@ -393,6 +411,28 @@ export function ConvocatoriaStaffDetalleScreen({
                     {/* Slice C — la familia de este jugador NO recibe la convocatoria
                         ni el aviso al publicar. Solo presentación (se sigue pudiendo
                         convocar igual). El loader solo lo trae en las ramas de staff. */}
+                    {lineupRole || week ? (
+                      <View className="mt-0.5 flex-row items-center gap-1.5">
+                        {lineupRole ? (
+                          <Text
+                            className="text-[10px] font-semibold"
+                            style={{ color: lineupRole === 'starter' ? accent : '#71717a' }}
+                          >
+                            {lineupRole === 'starter'
+                              ? t('convocatorias_staff.starter')
+                              : t('convocatorias_staff.substitute')}
+                          </Text>
+                        ) : null}
+                        {week ? (
+                          <Text className="text-[10px] text-zinc-500">
+                            {t('convocatorias_staff.week_trainings', {
+                              attended: String(week.attended),
+                              total: String(week.total),
+                            })}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : null}
                     {item.no_app ? (
                       <NoAppBadge
                         label={t('jugadores.no_app.label')}

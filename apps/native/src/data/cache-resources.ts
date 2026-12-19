@@ -83,16 +83,20 @@ export const WRITE_INVALIDATIONS = {
   planSession: ['event-session', 'asistencia-sesion', 'sesion-editar'],
   /** G1 — Editar cabecera/compartir la sesión: el editor y la vista del jugador. */
   sessionEdit: ['sesion-editar', 'sesion', 'entrenamientos'],
-  /** Decisión de convocatoria del staff (convoca/descarta) → familia y staff. */
+  /** Decisión de convocatoria del staff (convoca/descarta) → familia y staff. Y la
+   *  alineación: un descartado sale de ella (sin esto, volviendo en <10 s seguía en
+   *  el banquillo). */
   upsertCallupDecision: [
     'convocatoria-staff',
     'convocatorias-staff',
     'convocatoria',
     'convocatorias',
     'inicio',
+    'alineacion',
   ],
-  /** Alineación/posiciones (se refleja en el campo del directo). */
-  setLineup: ['alineacion', 'directo', 'directo-estado', 'spec-directo'],
+  /** Alineación/posiciones (se refleja en el campo del directo) y en la etiqueta
+   *  titular/suplente de la convocatoria del staff. */
+  setLineup: ['alineacion', 'directo', 'directo-estado', 'spec-directo', 'convocatoria-staff'],
   /** Marcar oficial / compartir con el equipo desde el editor: la vista de la
    *  convocatoria del jugador (tarjeta de alineación compartida) y el editor no
    *  deben servir lo viejo; también toca el campo del directo (lee la oficial). */
