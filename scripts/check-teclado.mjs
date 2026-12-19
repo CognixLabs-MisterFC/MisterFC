@@ -54,6 +54,8 @@ const SCREENS = {
   'apps/native/src/screens/staff/anuncios.tsx': { use: 'scroll' },
   'apps/native/src/screens/staff/post-partido.tsx': { use: 'scroll' },
   'apps/native/src/screens/staff/sesion-editar.tsx': { use: 'scroll' },
+  // Punto 1 — «Nuevo evento»: título, lugar y rival en un formulario largo.
+  'apps/native/src/calendario/nuevo-evento.tsx': { use: 'scroll' },
 
   // ── Diálogos y hojas: el cuadro se aparta del teclado ─────────────────────
   'apps/native/src/screens/forgot-password-modal.tsx': { use: 'modal' },
