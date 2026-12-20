@@ -1447,6 +1447,186 @@ export type Database = {
           },
         ]
       }
+      ffcv_group_matches: {
+        Row: {
+          acta_code: string
+          away_goals: number | null
+          away_team_code: string | null
+          away_team_name: string
+          group_id: string
+          home_goals: number | null
+          home_team_code: string | null
+          home_team_name: string
+          id: string
+          kickoff_time: string | null
+          match_date: string | null
+          round: number
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          acta_code: string
+          away_goals?: number | null
+          away_team_code?: string | null
+          away_team_name: string
+          group_id: string
+          home_goals?: number | null
+          home_team_code?: string | null
+          home_team_name: string
+          id?: string
+          kickoff_time?: string | null
+          match_date?: string | null
+          round: number
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          acta_code?: string
+          away_goals?: number | null
+          away_team_code?: string | null
+          away_team_name?: string
+          group_id?: string
+          home_goals?: number | null
+          home_team_code?: string | null
+          home_team_name?: string
+          id?: string
+          kickoff_time?: string | null
+          match_date?: string | null
+          round?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ffcv_group_matches_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "ffcv_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ffcv_group_sanctions: {
+        Row: {
+          group_id: string
+          id: string
+          matches_banned: number | null
+          person_kind: string
+          person_name: string
+          reason: string | null
+          sanctioned_on: string | null
+          team_code: string
+          updated_at: string
+        }
+        Insert: {
+          group_id: string
+          id?: string
+          matches_banned?: number | null
+          person_kind: string
+          person_name: string
+          reason?: string | null
+          sanctioned_on?: string | null
+          team_code: string
+          updated_at?: string
+        }
+        Update: {
+          group_id?: string
+          id?: string
+          matches_banned?: number | null
+          person_kind?: string
+          person_name?: string
+          reason?: string | null
+          sanctioned_on?: string | null
+          team_code?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ffcv_group_sanctions_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "ffcv_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ffcv_group_standings: {
+        Row: {
+          drawn: number
+          goals_against: number
+          goals_for: number
+          group_id: string
+          lost: number
+          played: number
+          points: number
+          position: number
+          team_code: string | null
+          team_name: string
+          updated_at: string
+          won: number
+        }
+        Insert: {
+          drawn: number
+          goals_against: number
+          goals_for: number
+          group_id: string
+          lost: number
+          played: number
+          points: number
+          position: number
+          team_code?: string | null
+          team_name: string
+          updated_at?: string
+          won: number
+        }
+        Update: {
+          drawn?: number
+          goals_against?: number
+          goals_for?: number
+          group_id?: string
+          lost?: number
+          played?: number
+          points?: number
+          position?: number
+          team_code?: string | null
+          team_name?: string
+          updated_at?: string
+          won?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ffcv_group_standings_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "ffcv_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ffcv_groups: {
+        Row: {
+          competition_code: string
+          created_at: string
+          group_code: string
+          id: string
+          season_code: string
+        }
+        Insert: {
+          competition_code: string
+          created_at?: string
+          group_code: string
+          id?: string
+          season_code: string
+        }
+        Update: {
+          competition_code?: string
+          created_at?: string
+          group_code?: string
+          id?: string
+          season_code?: string
+        }
+        Relationships: []
+      }
       ffcv_sync_runs: {
         Row: {
           club_id: string
