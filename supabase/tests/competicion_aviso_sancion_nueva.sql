@@ -22,8 +22,9 @@
 --       el tipo, los canales y el payload (equipo, persona, jornada, partidos). Queda la
 --       marca de primera carga.
 --   T3. SEGUNDA carga de TA: las mismas, una de hace 2 días con OTROS partidos de
---       castigo y una NUEVA de hace 60 días. Avisa solo la nueva (ya no es la primera
---       carga: la fecha da igual) → +8; la que cambió de castigo, no.
+--       castigo, una NUEVA de hace 60 días y una SEGUNDA sanción (de ayer) de alguien que
+--       ya tenía otra. Avisan las dos nuevas (ya no es la primera carga: la fecha da
+--       igual) → +16; la que cambió de castigo, no.
 --   T4. Repetir la misma carga no avisa nada. Una sanción que desaparece y vuelve
 --       tampoco (la dedupe_key lleva su identidad).
 --   T5. PRIMERA carga de TB con una sola sanción antigua: 0 avisos, pero queda la marca.
@@ -179,21 +180,26 @@ do $$
 begin
   perform public.ffcv_sustituir_sanciones('c0e96000-0000-4000-8000-000000000001', '9001',
     jsonb_set(pg_temp.sanciones_ta(), '{0,matches_banned}', '3')
-    || jsonb_build_array(jsonb_build_object('person_kind','jugador','person_name','Nueva Vieja','sanctioned_on',current_date - 60)));
+    || jsonb_build_array(
+         jsonb_build_object('person_kind','jugador','person_name','Nueva Vieja','sanctioned_on',current_date - 60),
+         jsonb_build_object('person_kind','delegado','person_name','Hace Treinta','sanctioned_on',current_date - 1)));
 end $$;
 
 reset role;
 
 do $$
 begin
+  if pg_temp.avisos(null, 'Hace Treinta') <> 8 then
+    raise exception 'FAIL[T3]: la segunda sanción de «Hace Treinta» debía avisar (hay %)', pg_temp.avisos(null, 'Hace Treinta');
+  end if;
   if pg_temp.avisos(null, 'Nueva Vieja') <> 8 then
     raise exception 'FAIL[T3]: la sanción nueva debía avisar a los 4 por los 2 canales (hay %)', pg_temp.avisos(null, 'Nueva Vieja');
   end if;
   if pg_temp.avisos(null, 'Hace Dos') <> 8 then
     raise exception 'FAIL[T3]: cambiar el castigo de «Hace Dos» no debía avisar otra vez (hay %)', pg_temp.avisos(null, 'Hace Dos');
   end if;
-  if pg_temp.avisos() <> 24 then raise exception 'FAIL[T3]: debía haber 24 avisos (hay %)', pg_temp.avisos(); end if;
-  raise notice 'T3 ok: la segunda carga avisa solo de la nueva, sea de cuando sea';
+  if pg_temp.avisos() <> 32 then raise exception 'FAIL[T3]: debía haber 32 avisos (hay %)', pg_temp.avisos(); end if;
+  raise notice 'T3 ok: la segunda carga avisa de las nuevas (también la 2.ª de una misma persona), sean de cuando sean';
 end $$;
 
 -- ══════════ T4 · repetir, y desaparecer y volver ══════════
@@ -220,8 +226,8 @@ begin
   select count(*) into n from public.ffcv_group_sanctions
    where group_id = 'c0e96000-0000-4000-8000-000000000001' and team_code = '9001' and person_name = 'Hace Dos';
   if n <> 1 then raise exception 'FAIL[T4]: «Hace Dos» debía haber vuelto (hay %)', n; end if;
-  if pg_temp.avisos() <> 24 then
-    raise exception 'FAIL[T4]: repetir o recuperar una sanción no debía avisar (hay %, eran 24)', pg_temp.avisos();
+  if pg_temp.avisos() <> 32 then
+    raise exception 'FAIL[T4]: repetir o recuperar una sanción no debía avisar (hay %, eran 32)', pg_temp.avisos();
   end if;
   raise notice 'T4 ok: repetir la carga no avisa, ni una sanción que desaparece y vuelve';
 end $$;
@@ -269,8 +275,8 @@ begin
   if pg_temp.avisos('c0e90000-0000-4000-8000-0000000000b1', 'B Otra') <> 2 then
     raise exception 'FAIL[T6]: B debía recibir «B Otra» por los 2 canales';
   end if;
-  if pg_temp.avisos() <> 26 then
-    raise exception 'FAIL[T6]: solo B debía recibir el aviso de TB (hay %, eran 24 + 2)', pg_temp.avisos();
+  if pg_temp.avisos() <> 34 then
+    raise exception 'FAIL[T6]: solo B debía recibir el aviso de TB (hay %, eran 32 + 2)', pg_temp.avisos();
   end if;
   if pg_temp.avisos('c0e90000-0000-4000-8000-0000000000a5') + pg_temp.avisos('c0e90000-0000-4000-8000-0000000000a6')
      + pg_temp.avisos('c0e90000-0000-4000-8000-0000000000c1') + pg_temp.avisos('c0e90000-0000-4000-8000-0000000000d1') <> 0 then
@@ -357,7 +363,7 @@ reset role;
 
 do $$
 begin
-  if pg_temp.avisos() <> 26 then
+  if pg_temp.avisos() <> 34 then
     raise exception 'FAIL[T8]: la llamada rechazada no debía crear avisos (hay %)', pg_temp.avisos();
   end if;
   raise notice 'T8 ok: un no superadmin → 42501 y ningún aviso';
