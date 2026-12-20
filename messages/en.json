@@ -5203,7 +5203,8 @@
     "sesion_del_dia": "Today's session",
     "partidos": "Matches",
     "informes": "Reports",
-    "asistencia_minutos": "Attendance and minutes"
+    "asistencia_minutos": "Attendance and minutes",
+    "competicion": "Competition"
   },
   "child": {
     "none": "You have no children at this club"
@@ -6166,7 +6167,7 @@
     "empty": "There are no teams in the active season.",
     "error": "The competition could not be loaded. Please try again in a while.",
     "index": {
-      "position_points": "{posicion, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} · {puntos, plural, one {# point} other {# points}}",
+      "position_points": "Pos. {posicion} · {puntos, plural, one {# point} other {# points}}",
       "not_in_standings": "Not in the standings",
       "no_data": "No data from its group yet",
       "not_linked": "Not linked to the FFCV",
@@ -6183,7 +6184,8 @@
       "no_sanctions": "No sanctions.",
       "no_data": "No data from this team's group yet.",
       "not_linked": "This team is not linked to the FFCV.",
-      "matches_banned": "{n, plural, one {# match} other {# matches}}"
+      "matches_banned": "{n, plural, one {# match} other {# matches}}",
+      "not_found": "We couldn't find this team."
     },
     "cols": {
       "position": "Pos",

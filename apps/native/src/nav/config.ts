@@ -206,6 +206,9 @@ const FAMILY_MENU: MenuDef[] = [
   // Bloque de informes — asistencia y minutos del hijo activo viven aquí: en la web
   // no la ve nadie con el corte de familias encendido (decisión de Jose, 10-12-2026).
   { name: 'asistencia-minutos', labelKey: 'nav.asistencia_minutos' },
+  // 19-12-2026 — «Competición» (decisión de Jose): clasificación, resultados y sanciones
+  // de los grupos de la FFCV. Todos los roles; el detalle es `competicion-equipo`.
+  { name: 'competicion', labelKey: 'nav.competicion' },
   { name: 'anuncios', labelKey: 'nav.anuncios' },
   { name: 'novedades', labelKey: 'nav.novedades' },
   { name: 'gestion', labelKey: 'nav.gestion' },
@@ -240,6 +243,8 @@ const FAMILY_HIDDEN: MenuDef[] = [
   // `href:null` y saldría como PESTAÑA de la barra — una quinta pestaña que nadie
   // pidió, y sin error que lo avise.
   { name: 'mensaje-nuevo', labelKey: 'nav.mensajes' },
+  // Competición — la pantalla de un equipo (?teamId), desde el índice. href:null.
+  { name: 'competicion-equipo', labelKey: 'nav.competicion' },
 ];
 
 const STAFF_MENU_BASE: MenuDef[] = [
@@ -253,6 +258,9 @@ const STAFF_MENU_BASE: MenuDef[] = [
   // Índice de informes (punto 11, 18-12-2026): asistencia y minutos de los equipos que
   // ve, como en la web, y la campaña de desarrollo (`informes-desarrollo`).
   { name: 'informes', labelKey: 'nav.informes' },
+  // 19-12-2026 — «Competición» (decisión de Jose): clasificación, resultados y sanciones
+  // de los grupos de la FFCV. Todos los roles; el detalle es `competicion-equipo`.
+  { name: 'competicion', labelKey: 'nav.competicion' },
   { name: 'cuerpo-tecnico-ligero', labelKey: 'nav.cuerpo_tecnico_ligero' },
   { name: 'anuncios', labelKey: 'nav.anuncios' },
   { name: 'novedades', labelKey: 'nav.novedades' },
@@ -318,6 +326,8 @@ const STAFF_HIDDEN: MenuDef[] = [
   { name: 'cuadricula', labelKey: 'nav.equipos' },
   // Punto 1 — «Nuevo evento» (un evento suelto de un equipo), desde el Calendario.
   { name: 'evento-nuevo', labelKey: 'nav.calendario' },
+  // Competición — la pantalla de un equipo (?teamId), desde el índice. href:null.
+  { name: 'competicion-equipo', labelKey: 'nav.competicion' },
 ];
 
 const DIRECTION_MENU: MenuDef[] = [
@@ -330,6 +340,9 @@ const DIRECTION_MENU: MenuDef[] = [
   // Índice de informes (punto 11, 18-12-2026): asistencia y minutos de todos los
   // equipos, como en la web, y el progreso de la campaña de desarrollo.
   { name: 'informes', labelKey: 'nav.informes' },
+  // 19-12-2026 — «Competición» (decisión de Jose): clasificación, resultados y sanciones
+  // de los grupos de la FFCV. Todos los roles; el detalle es `competicion-equipo`.
+  { name: 'competicion', labelKey: 'nav.competicion' },
   { name: 'anuncios', labelKey: 'nav.anuncios' },
   { name: 'novedades', labelKey: 'nav.novedades' },
   { name: 'perfil', labelKey: 'nav.perfil' },
@@ -396,14 +409,23 @@ const DIRECTION_HIDDEN: MenuDef[] = [
   { name: 'calendario-proximos', labelKey: 'nav.calendario' },
   { name: 'calendario-temporada', labelKey: 'nav.calendario' },
   { name: 'calendario-festivos', labelKey: 'nav.calendario' },
+  // Competición — la pantalla de un equipo (?teamId), desde el índice. href:null.
+  { name: 'competicion-equipo', labelKey: 'nav.competicion' },
 ];
+
+/**
+ * Menú ☰ del seguidor. La carcasa ya lo pintaba (con la lista vacía y el cerrar
+ * sesión); «Competición» es su primera entrada: la misma pantalla que el resto, sobre
+ * el club del jugador que sigue (19-12-2026). La barra de 4 pestañas no cambia.
+ */
+const SPECTATOR_MENU: MenuDef[] = [{ name: 'competicion', labelKey: 'nav.competicion' }];
 
 /** Pantallas SOLO-menú por área (sin contar el extra dinámico del coordinador). */
 export const AREA_MENU: Record<ChromeArea, MenuDef[]> = {
   family: FAMILY_MENU,
   staff: STAFF_MENU_BASE,
   direction: DIRECTION_MENU,
-  spectator: [],
+  spectator: SPECTATOR_MENU,
 };
 
 /**
@@ -425,10 +447,13 @@ export function menuForArea(area: ChromeArea, role: Role | null): MenuDef[] {
  */
 /**
  * O2-6 — Rutas OCULTAS del seguidor: `directo` (detalle de un directo, ?eventId),
- * alcanzado por navegación desde el listado. href:null (no sale en la barra ni en
- * menú; el seguidor no tiene menú hamburguesa).
+ * alcanzado por navegación desde el listado, y `competicion-equipo` (?teamId), desde
+ * el índice de Competición. href:null (no salen en la barra ni en el menú).
  */
-const SPECTATOR_HIDDEN: MenuDef[] = [{ name: 'directo', labelKey: 'nav.directo' }];
+const SPECTATOR_HIDDEN: MenuDef[] = [
+  { name: 'directo', labelKey: 'nav.directo' },
+  { name: 'competicion-equipo', labelKey: 'nav.competicion' },
+];
 
 export function allMenuFiles(area: ChromeArea): MenuDef[] {
   const files =
