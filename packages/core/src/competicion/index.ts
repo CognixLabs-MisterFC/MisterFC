@@ -21,6 +21,21 @@ export type {
   VistaDelEquipo,
 } from './vista';
 export {
+  PESTANAS_DE_COMPETICION,
+  calendarioDelEquipo,
+  filtrarSanciones,
+  jornadaInicial,
+  opcionesDeSanciones,
+  pestanaDeCompeticion,
+} from './pestanas';
+export type {
+  FiltroDeSanciones,
+  OpcionesDeSanciones,
+  PartidoDelCalendario,
+  PersonaSancionada,
+  PestanaDeCompeticion,
+} from './pestanas';
+export {
   COMPETICION_FILAS_POR_PAGINA,
   leerIndiceDeCompeticionFromClient,
   leerVistaDeEquipoFromClient,

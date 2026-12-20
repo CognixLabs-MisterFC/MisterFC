@@ -38,7 +38,7 @@ const COLUMNAS_PARTIDO =
 const COLUMNAS_CLASIFICACION =
   'group_id, position, team_code, team_name, played, won, drawn, lost, goals_for, goals_against, points';
 const COLUMNAS_SANCION =
-  'id, team_code, person_kind, person_name, sanctioned_on, matches_banned, reason';
+  'id, team_code, person_kind, person_name, sanctioned_on, matches_banned, reason, round';
 
 type FilaEquipo = {
   id: string;

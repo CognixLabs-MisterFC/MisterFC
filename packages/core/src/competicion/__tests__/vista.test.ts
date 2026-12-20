@@ -63,6 +63,7 @@ function sancion(p: Partial<SancionDeGrupo>): SancionDeGrupo {
     sanctioned_on: '2026-10-05',
     matches_banned: 1,
     reason: null,
+    round: null,
     ...p,
   };
 }

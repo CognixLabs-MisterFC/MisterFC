@@ -1514,6 +1514,7 @@ export type Database = {
           person_kind: string
           person_name: string
           reason: string | null
+          round: number | null
           sanctioned_on: string | null
           team_code: string
           updated_at: string
@@ -1525,6 +1526,7 @@ export type Database = {
           person_kind: string
           person_name: string
           reason?: string | null
+          round?: number | null
           sanctioned_on?: string | null
           team_code: string
           updated_at?: string
@@ -1536,6 +1538,7 @@ export type Database = {
           person_kind?: string
           person_name?: string
           reason?: string | null
+          round?: number | null
           sanctioned_on?: string | null
           team_code?: string
           updated_at?: string
