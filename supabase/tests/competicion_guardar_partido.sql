@@ -12,15 +12,16 @@
 --   G · R1  7001 (acta REAL)  J3  Equipo X                 – Equipo Y
 --   G · D1  PROVISIONAL-J4-1  J4  Doble L                  – Doble V
 --   G · D2  PROVISIONAL-J4-2  J4  Doble L                  – Doble V     (D1 y D2: repetidos)
+--   G · P5  PROVISIONAL-J6-1  J6  Solo L                   – Solo V
 --   G2· Q1  PROVISIONAL-J1-1  J1  Mismo Local              – Mismo Visitante
 --
 -- Casos:
---   T1. CONTROL POSITIVO: el actor es superadmin y el montaje está (G: 6 partidos, G2: 1).
+--   T1. CONTROL POSITIVO: el actor es superadmin y el montaje está (G: 7 partidos, G2: 1).
 --   T2. Por NOMBRE NORMALIZADO: acta 8002, J1, el local trae código (P2 no) y los nombres
 --       vienen en mayúsculas, con tilde y con espacios de más → 'por_jornada'. Es P2 (mismo
---       id) con el acta 8002, el código y los goles nuevos; G sigue con 6.
+--       id) con el acta 8002, el código y los goles nuevos; G sigue con 7.
 --   T3. Por CÓDIGO: acta 8001, J1, local [9001] con OTRO nombre → 'por_jornada' sobre P1.
---   T4. Por ACTA: 8001 otra vez, con otro resultado → 'por_acta'; G sigue con 6.
+--   T4. Por ACTA: 8001 otra vez, con otro resultado → 'por_acta'; G sigue con 7.
 --   T5. Dos códigos distintos son dos equipos aunque se llamen igual: J2, Rival Dos –
 --       [9002] Infantil A → 'creado'; P3 sigue provisional.
 --   T6. Solo los PROVISIONAL-: acta 7002, J3, Equipo X – Equipo Y → 'creado'; R1 sigue
@@ -31,9 +32,9 @@
 --   T8. Dentro del GRUPO: en G, los equipos de Q1 (que es de G2) → 'creado'; Q1 no cambia.
 --   T9. Dos provisionales emparejan (D1 y D2) → 21000; los dos siguen provisionales y G no
 --       crece.
---   T10. El director de A, que LEE G, no guarda: con un acta que existe → 42501 (sin la
---       comprobación, la RLS dejaría el UPDATE en 0 filas y diría 'por_acta'); el partido
---       sigue igual.
+--   T10. El director de A, que LEE G, no guarda: con los equipos de P5 → 42501. Sin la
+--       comprobación, el paso 2 encontraría P5 (lo lee), la RLS dejaría su UPDATE en 0 filas
+--       y la función diría 'por_jornada' sin haber escrito nada. P5 sigue provisional.
 \ir helpers/auth_users.sql
 
 begin;
@@ -83,14 +84,16 @@ begin
      null, 'Doble L', null, 'Doble V', 1, 1, 'jugado'),
     ('c0e77000-0000-4000-8000-000000000006', 'c0e76000-0000-4000-8000-000000000001', 'PROVISIONAL-J4-2', 4, '2026-11-07',
      null, 'Doble L', null, 'Doble V', 1, 1, 'jugado'),
+    ('c0e77000-0000-4000-8000-000000000008', 'c0e76000-0000-4000-8000-000000000001', 'PROVISIONAL-J6-1', 6, '2026-11-21',
+     null, 'Solo L', null, 'Solo V', 1, 0, 'jugado'),
     ('c0e77000-0000-4000-8000-000000000007', 'c0e76000-0000-4000-8000-000000000002', 'PROVISIONAL-J1-1', 1, '2026-10-17',
      null, 'Mismo Local', null, 'Mismo Visitante', 0, 0, 'jugado');
   get diagnostics n = row_count;
-  if n <> 7 then raise exception 'FAIL[T1]: debían entrar 7 partidos (filas=%)', n; end if;
+  if n <> 8 then raise exception 'FAIL[T1]: debían entrar 8 partidos (filas=%)', n; end if;
 
   select count(*) into n from public.ffcv_group_matches where group_id = 'c0e76000-0000-4000-8000-000000000001';
-  if n <> 6 then raise exception 'FAIL[T1]: G debía tener 6 partidos (tiene %)', n; end if;
-  raise notice 'T1 ok: superadmin; G con 6 partidos y G2 con 1';
+  if n <> 7 then raise exception 'FAIL[T1]: G debía tener 7 partidos (tiene %)', n; end if;
+  raise notice 'T1 ok: superadmin; G con 7 partidos y G2 con 1';
 end $$;
 
 -- ══════════ T2 · por nombre normalizado ══════════
@@ -107,7 +110,7 @@ begin
     raise exception 'FAIL[T2]: P2 no quedó con el acta, el código y el resultado nuevos (%)', row_to_json(m);
   end if;
   select count(*) into n from public.ffcv_group_matches where group_id = 'c0e76000-0000-4000-8000-000000000001';
-  if n <> 6 then raise exception 'FAIL[T2]: G debía seguir con 6 (tiene %)', n; end if;
+  if n <> 7 then raise exception 'FAIL[T2]: G debía seguir con 7 (tiene %)', n; end if;
   raise notice 'T2 ok: mayúsculas, tilde y espacios de más emparejan; P2 lleva el acta 8002';
 end $$;
 
@@ -135,7 +138,7 @@ begin
   select * into m from public.ffcv_group_matches where id = 'c0e77000-0000-4000-8000-000000000001';
   if m.home_goals <> 4 then raise exception 'FAIL[T4]: el resultado no se actualizó (%)', row_to_json(m); end if;
   select count(*) into n from public.ffcv_group_matches where group_id = 'c0e76000-0000-4000-8000-000000000001';
-  if n <> 6 then raise exception 'FAIL[T4]: G debía seguir con 6 (tiene %)', n; end if;
+  if n <> 7 then raise exception 'FAIL[T4]: G debía seguir con 7 (tiene %)', n; end if;
   raise notice 'T4 ok: la misma acta actualiza y no crea';
 end $$;
 
@@ -224,13 +227,13 @@ set local "request.jwt.claims" = '{"sub":"c0e70000-0000-4000-8000-000000000002",
 do $$
 declare n int;
 begin
-  select count(*) into n from public.ffcv_group_matches where acta_code = '8001';
+  select count(*) into n from public.ffcv_group_matches where id = 'c0e77000-0000-4000-8000-000000000008';
   if n <> 1 then
-    raise exception 'FAIL[T10]: el director debía LEER el partido 8001 (filas=%); sin eso el 42501 no mide nada', n;
+    raise exception 'FAIL[T10]: el director debía LEER P5 (filas=%); sin eso el 42501 no mide nada', n;
   end if;
   begin
-    perform public.ffcv_guardar_partido('c0e76000-0000-4000-8000-000000000001', '8001', 1, '2026-10-17', null,
-              '9001', 'U.D. Otro Nombre', null, 'C.F. MALVARROSA ''A''', 9, 9, 'jugado');
+    perform public.ffcv_guardar_partido('c0e76000-0000-4000-8000-000000000001', '8010', 6, '2026-11-21', null,
+              null, 'Solo L', null, 'Solo V', 9, 9, 'jugado');
     raise exception 'FAIL[T10]: el director no debía poder guardar';
   exception when insufficient_privilege then null;
   end;
@@ -240,11 +243,13 @@ end $$;
 reset role;
 
 do $$
-declare g int;
+declare m public.ffcv_group_matches;
 begin
-  select home_goals into g from public.ffcv_group_matches where acta_code = '8001';
-  if g <> 4 then raise exception 'FAIL[T10]: el 8001 debía seguir 4-1 (local %)', g; end if;
-  raise notice 'T10 ok: el 8001 sigue 4-1';
+  select * into m from public.ffcv_group_matches where id = 'c0e77000-0000-4000-8000-000000000008';
+  if m.acta_code <> 'PROVISIONAL-J6-1' or m.home_goals <> 1 then
+    raise exception 'FAIL[T10]: P5 debía seguir provisional y 1-0 (%)', row_to_json(m);
+  end if;
+  raise notice 'T10 ok: P5 sigue provisional y 1-0';
 end $$;
 
 rollback;

@@ -34,8 +34,9 @@
 --
 -- ── QUIÉN ────────────────────────────────────────────────────────────────────────────
 -- Solo el superadmin, como todo lo federado. SECURITY INVOKER, como las de sustituir. Lo
--- comprueba al empezar y lanza 42501: sin eso, un UPDATE que la RLS filtra deja 0 filas
--- en silencio y la función diría 'por_acta' sin haber escrito nada.
+-- comprueba al empezar y lanza 42501: sin eso, quien LEE el grupo (cualquier rol del club)
+-- encontraría un provisional en el paso 2, la RLS dejaría su UPDATE en 0 filas en silencio
+-- y la función diría 'por_jornada' sin haber escrito nada.
 --
 -- Suite: supabase/tests/competicion_guardar_partido.sql
 
