@@ -11,12 +11,13 @@
 --     activos; X dejó el equipo (team_staff.left_at) e Y dejó el club (memberships.left_at).
 --   · TB (código 9002, en G) con su entrenador B.
 --   · TO (código 9001 pero temporada 23: OTRO grupo) con su entrenador O.
---   · C es coordinador del club, sin equipo.
+--   · C es coordinador del club y está en TA como `coordinador` (el quinto puesto de
+--     team_staff desde 20261008): no es de los cuatro puestos del aviso.
 -- Fechas relativas a `current_date`: la ventana de la primera carga es de 7 días.
 --
 -- Casos:
---   T1. CONTROL POSITIVO: el actor es superadmin; TA tiene 4 del staff activos; nadie
---       tiene avisos todavía.
+--   T1. CONTROL POSITIVO: el actor es superadmin; TA tiene 5 activos en team_staff (los
+--       4 puestos y el coordinador); nadie tiene avisos todavía.
 --   T2. PRIMERA carga de TA: hace 2 días, hace 7 (el borde), hace 8, hace 30 y sin fecha.
 --       Avisan SOLO las de hace 2 y 7 días → 2 × 4 personas × 2 canales = 16 filas, con
 --       el tipo, los canales y el payload (equipo, persona, jornada, partidos). Queda la
@@ -79,6 +80,7 @@ insert into public.team_staff (team_id, membership_id, staff_role, left_at) valu
   ('c0e93000-0000-4000-8000-0000000000a0', 'c0e94000-0000-4000-8000-0000000000a4', 'delegado', null),
   ('c0e93000-0000-4000-8000-0000000000a0', 'c0e94000-0000-4000-8000-0000000000a5', 'entrenador_ayudante', now()),
   ('c0e93000-0000-4000-8000-0000000000a0', 'c0e94000-0000-4000-8000-0000000000a6', 'entrenador_ayudante', null),
+  ('c0e93000-0000-4000-8000-0000000000a0', 'c0e94000-0000-4000-8000-0000000000c1', 'coordinador', null),
   ('c0e93000-0000-4000-8000-0000000000b0', 'c0e94000-0000-4000-8000-0000000000b1', 'entrenador_principal', null),
   ('c0e93000-0000-4000-8000-0000000000d0', 'c0e94000-0000-4000-8000-0000000000d1', 'entrenador_principal', null);
 insert into public.ffcv_groups (id, season_code, competition_code, group_code) values
@@ -112,7 +114,7 @@ declare n int;
 begin
   select count(*) into n from public.team_staff ts join public.memberships m on m.id = ts.membership_id
    where ts.team_id = 'c0e93000-0000-4000-8000-0000000000a0' and ts.left_at is null and m.left_at is null;
-  if n <> 4 then raise exception 'FAIL[T1]: TA debía tener 4 del staff activos (tiene %)', n; end if;
+  if n <> 5 then raise exception 'FAIL[T1]: TA debía tener 5 en team_staff activos, el coordinador incluido (tiene %)', n; end if;
   if pg_temp.avisos() <> 0 then raise exception 'FAIL[T1]: no debía haber avisos de partida'; end if;
 end $$;
 
@@ -124,7 +126,7 @@ begin
   if public.is_superadmin() is not true then
     raise exception 'FAIL[T1]: el actor no es superadmin; el resto no mide nada';
   end if;
-  raise notice 'T1 ok: superadmin, 4 del staff activos en TA y ningún aviso';
+  raise notice 'T1 ok: superadmin, 5 activos en team_staff de TA (4 puestos + coordinador) y ningún aviso';
 end $$;
 
 -- ══════════ T2 · primera carga de TA ══════════
@@ -280,7 +282,7 @@ begin
   end if;
   if pg_temp.avisos('c0e90000-0000-4000-8000-0000000000a5') + pg_temp.avisos('c0e90000-0000-4000-8000-0000000000a6')
      + pg_temp.avisos('c0e90000-0000-4000-8000-0000000000c1') + pg_temp.avisos('c0e90000-0000-4000-8000-0000000000d1') <> 0 then
-    raise exception 'FAIL[T6]: X (dejó el equipo), Y (dejó el club), C (coordinador) y O (otra temporada) no debían recibir nada';
+    raise exception 'FAIL[T6]: X (dejó el equipo), Y (dejó el club), C (coordinador de TA) y O (otra temporada) no debían recibir nada';
   end if;
   raise notice 'T6 ok: el aviso de TB llega solo a B; X, Y, C y O sin avisos';
 end $$;
