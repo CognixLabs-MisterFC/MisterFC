@@ -33,6 +33,7 @@ import {
   BookOpen,
   Handshake,
   FileChartColumn,
+  Trophy,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -201,6 +202,11 @@ export const NAV: readonly NavEntry[] = [
   // Directos (F7B-3) — pantalla propia de SOLO LECTURA: partidos de la semana +
   // marcador/estado/minuto en vivo. Independiente de la gestión de partidos.
   { key: 'directos', href: '/directos', icon: Radio, roles: ALL },
+
+  // 19-12-2026 — «Competición» (decisión de Jose): la clasificación, los resultados y las
+  // sanciones de los grupos de la FFCV de cada equipo del club. Todos los roles, solo
+  // lectura; la puerta es la RLS de los grupos.
+  { key: 'competicion', href: '/competicion', icon: Trophy, roles: ALL },
 
   // 10-12-2026 — «Informes»: un ÍNDICE que enlaza (decisión de Jose: las entradas
   // sueltas se quedan donde están). Cuadrículas de asistencia y minutos por equipo +

@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { CalendarDays, Radio, BarChart3, UserRound } from 'lucide-react';
+import { CalendarDays, Radio, BarChart3, Trophy, UserRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { SidebarNavLink } from '@/components/shell/sidebar-nav-link';
 import { cn } from '@/lib/utils';
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 const SPECTATOR_NAV: { key: string; href: string; icon: LucideIcon }[] = [
   { key: 'agenda', href: '/spectator/agenda', icon: CalendarDays },
   { key: 'directos', href: '/spectator/directos', icon: Radio },
+  { key: 'competicion', href: '/spectator/competicion', icon: Trophy },
   { key: 'estadisticas', href: '/spectator/estadisticas', icon: BarChart3 },
   { key: 'perfil', href: '/spectator/perfil', icon: UserRound },
 ];

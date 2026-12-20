@@ -509,7 +509,8 @@
       "supresiones": "Supresiones",
       "platform": "Consola de plataforma",
       "patrocinadores": "Patrocinadores",
-      "informes": "Informes"
+      "informes": "Informes",
+      "competicion": "Competición"
     },
     "collapse_sidebar": "Ocultar el menú",
     "expand_sidebar": "Mostrar el menú",
@@ -5078,7 +5079,8 @@
       "agenda": "Agenda",
       "directos": "Directos",
       "estadisticas": "Estadísticas",
-      "perfil": "Mi perfil"
+      "perfil": "Mi perfil",
+      "competicion": "Competición"
     },
     "agenda": {
       "title": "Agenda",
@@ -6155,6 +6157,74 @@
         "title": "Informe de desarrollo",
         "description": "La evaluación que comparte el club."
       }
+    }
+  },
+  "competicion": {
+    "title": "Competición",
+    "subtitle": "Clasificación, resultados y sanciones de la FFCV",
+    "back": "Volver a Competición",
+    "empty": "No hay equipos en la temporada activa.",
+    "error": "No se ha podido cargar la competición. Inténtalo de nuevo en un rato.",
+    "index": {
+      "position_points": "{posicion}º · {puntos, plural, one {# punto} other {# puntos}}",
+      "not_in_standings": "No aparece en la clasificación",
+      "no_data": "Aún no hay datos de su grupo",
+      "not_linked": "No está vinculado a la FFCV",
+      "vs_home": "vs {rival}",
+      "vs_away": "en {rival}"
+    },
+    "team": {
+      "standings": "Clasificación",
+      "rounds": "Resultados por jornada",
+      "sanctions": "Sanciones",
+      "round": "Jornada {n}",
+      "no_standings": "Aún no hay clasificación de este grupo.",
+      "no_matches": "Aún no hay partidos de este grupo.",
+      "no_sanctions": "Sin sanciones.",
+      "no_data": "Aún no hay datos del grupo de este equipo.",
+      "not_linked": "Este equipo no está vinculado a la FFCV.",
+      "matches_banned": "{n, plural, one {# partido} other {# partidos}}"
+    },
+    "cols": {
+      "position": "Pos",
+      "team": "Equipo",
+      "played": "PJ",
+      "played_label": "Partidos jugados",
+      "won": "G",
+      "won_label": "Ganados",
+      "drawn": "E",
+      "drawn_label": "Empatados",
+      "lost": "P",
+      "lost_label": "Perdidos",
+      "goals_for": "GF",
+      "goals_for_label": "Goles a favor",
+      "goals_against": "GC",
+      "goals_against_label": "Goles en contra",
+      "points": "Pts"
+    },
+    "status": {
+      "pendiente": "Pendiente",
+      "aplazado": "Aplazado",
+      "suspendido": "Suspendido"
+    },
+    "signo": {
+      "G": {
+        "short": "G",
+        "label": "Ganado"
+      },
+      "E": {
+        "short": "E",
+        "label": "Empatado"
+      },
+      "P": {
+        "short": "P",
+        "label": "Perdido"
+      }
+    },
+    "person_kind": {
+      "jugador": "Jugador",
+      "entrenador": "Entrenador",
+      "delegado": "Delegado"
     }
   }
 }

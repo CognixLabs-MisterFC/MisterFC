@@ -701,7 +701,8 @@
       "supresiones": "Supressions",
       "platform": "Consola de plataforma",
       "patrocinadores": "Patrocinadors",
-      "informes": "Informes"
+      "informes": "Informes",
+      "competicion": "Competició"
     },
     "collapse_sidebar": "Amaga el menú",
     "expand_sidebar": "Mostra el menú",
@@ -5078,7 +5079,8 @@
       "agenda": "Agenda",
       "directos": "Directes",
       "estadisticas": "Estadístiques",
-      "perfil": "El meu perfil"
+      "perfil": "El meu perfil",
+      "competicion": "Competició"
     },
     "agenda": {
       "title": "Agenda",
@@ -6155,6 +6157,74 @@
         "title": "Informe de desenvolupament",
         "description": "L'avaluació que comparteix el club."
       }
+    }
+  },
+  "competicion": {
+    "title": "Competició",
+    "subtitle": "Classificació, resultats i sancions de la FFCV",
+    "back": "Tornar a Competició",
+    "empty": "No hi ha equips en la temporada activa.",
+    "error": "No s'ha pogut carregar la competició. Torna-ho a provar d'ací a una estona.",
+    "index": {
+      "position_points": "{posicion}é · {puntos, plural, one {# punt} other {# punts}}",
+      "not_in_standings": "No apareix en la classificació",
+      "no_data": "Encara no hi ha dades del seu grup",
+      "not_linked": "No està vinculat a la FFCV",
+      "vs_home": "vs {rival}",
+      "vs_away": "a {rival}"
+    },
+    "team": {
+      "standings": "Classificació",
+      "rounds": "Resultats per jornada",
+      "sanctions": "Sancions",
+      "round": "Jornada {n}",
+      "no_standings": "Encara no hi ha classificació d'este grup.",
+      "no_matches": "Encara no hi ha partits d'este grup.",
+      "no_sanctions": "Sense sancions.",
+      "no_data": "Encara no hi ha dades del grup d'este equip.",
+      "not_linked": "Este equip no està vinculat a la FFCV.",
+      "matches_banned": "{n, plural, one {# partit} other {# partits}}"
+    },
+    "cols": {
+      "position": "Pos",
+      "team": "Equip",
+      "played": "PJ",
+      "played_label": "Partits jugats",
+      "won": "G",
+      "won_label": "Guanyats",
+      "drawn": "E",
+      "drawn_label": "Empatats",
+      "lost": "P",
+      "lost_label": "Perduts",
+      "goals_for": "GF",
+      "goals_for_label": "Gols a favor",
+      "goals_against": "GC",
+      "goals_against_label": "Gols en contra",
+      "points": "Pts"
+    },
+    "status": {
+      "pendiente": "Pendent",
+      "aplazado": "Ajornat",
+      "suspendido": "Suspés"
+    },
+    "signo": {
+      "G": {
+        "short": "G",
+        "label": "Guanyat"
+      },
+      "E": {
+        "short": "E",
+        "label": "Empatat"
+      },
+      "P": {
+        "short": "P",
+        "label": "Perdut"
+      }
+    },
+    "person_kind": {
+      "jugador": "Jugador",
+      "entrenador": "Entrenador",
+      "delegado": "Delegat"
     }
   }
 }
