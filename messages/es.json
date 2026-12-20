@@ -6166,6 +6166,12 @@
     "back": "Volver a Competición",
     "empty": "No hay equipos en la temporada activa.",
     "error": "No se ha podido cargar la competición. Inténtalo de nuevo en un rato.",
+    "tabs": {
+      "clasificacion": "Clasificación",
+      "calendario": "Calendario",
+      "resultados": "Resultados",
+      "sanciones": "Sanciones"
+    },
     "index": {
       "position_points": "{posicion}º · {puntos, plural, one {# punto} other {# puntos}}",
       "not_in_standings": "No aparece en la clasificación",
@@ -6185,7 +6191,19 @@
       "no_data": "Aún no hay datos del grupo de este equipo.",
       "not_linked": "Este equipo no está vinculado a la FFCV.",
       "matches_banned": "{n, plural, one {# partido} other {# partidos}}",
-      "not_found": "No encontramos este equipo."
+      "not_found": "No encontramos este equipo.",
+      "round_short": "J{n}",
+      "home": "Local",
+      "away": "Visitante",
+      "no_team_matches": "Aún no hay partidos de este equipo.",
+      "previous_round": "Jornada anterior",
+      "next_round": "Jornada siguiente",
+      "rounds_nav": "Jornadas",
+      "filter_round": "Filtrar por jornada",
+      "filter_person": "Filtrar por persona",
+      "all_rounds": "Todas las jornadas",
+      "all_people": "Todas las personas",
+      "no_sanctions_filtered": "Ninguna sanción con estos filtros."
     },
     "cols": {
       "position": "Pos",
