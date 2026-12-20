@@ -701,7 +701,8 @@
       "supresiones": "Erasure requests",
       "platform": "Platform console",
       "patrocinadores": "Sponsors",
-      "informes": "Reports"
+      "informes": "Reports",
+      "competicion": "Competition"
     },
     "collapse_sidebar": "Hide menu",
     "expand_sidebar": "Show menu",
@@ -5078,7 +5079,8 @@
       "agenda": "Schedule",
       "directos": "Live",
       "estadisticas": "Statistics",
-      "perfil": "My profile"
+      "perfil": "My profile",
+      "competicion": "Competition"
     },
     "agenda": {
       "title": "Schedule",
@@ -6155,6 +6157,74 @@
         "title": "Development report",
         "description": "The evaluation shared by the club."
       }
+    }
+  },
+  "competicion": {
+    "title": "Competition",
+    "subtitle": "FFCV standings, results and sanctions",
+    "back": "Back to Competition",
+    "empty": "There are no teams in the active season.",
+    "error": "The competition could not be loaded. Please try again in a while.",
+    "index": {
+      "position_points": "{posicion, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} · {puntos, plural, one {# point} other {# points}}",
+      "not_in_standings": "Not in the standings",
+      "no_data": "No data from its group yet",
+      "not_linked": "Not linked to the FFCV",
+      "vs_home": "vs {rival}",
+      "vs_away": "at {rival}"
+    },
+    "team": {
+      "standings": "Standings",
+      "rounds": "Results by matchday",
+      "sanctions": "Sanctions",
+      "round": "Matchday {n}",
+      "no_standings": "No standings for this group yet.",
+      "no_matches": "No matches for this group yet.",
+      "no_sanctions": "No sanctions.",
+      "no_data": "No data from this team's group yet.",
+      "not_linked": "This team is not linked to the FFCV.",
+      "matches_banned": "{n, plural, one {# match} other {# matches}}"
+    },
+    "cols": {
+      "position": "Pos",
+      "team": "Team",
+      "played": "P",
+      "played_label": "Played",
+      "won": "W",
+      "won_label": "Won",
+      "drawn": "D",
+      "drawn_label": "Drawn",
+      "lost": "L",
+      "lost_label": "Lost",
+      "goals_for": "GF",
+      "goals_for_label": "Goals for",
+      "goals_against": "GA",
+      "goals_against_label": "Goals against",
+      "points": "Pts"
+    },
+    "status": {
+      "pendiente": "Pending",
+      "aplazado": "Postponed",
+      "suspendido": "Suspended"
+    },
+    "signo": {
+      "G": {
+        "short": "W",
+        "label": "Won"
+      },
+      "E": {
+        "short": "D",
+        "label": "Drawn"
+      },
+      "P": {
+        "short": "L",
+        "label": "Lost"
+      }
+    },
+    "person_kind": {
+      "jugador": "Player",
+      "entrenador": "Coach",
+      "delegado": "Team delegate"
     }
   }
 }
