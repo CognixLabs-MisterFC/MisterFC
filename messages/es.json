@@ -5203,7 +5203,8 @@
     "sesion_del_dia": "Sesión del día",
     "partidos": "Partidos",
     "informes": "Informes",
-    "asistencia_minutos": "Asistencia y minutos"
+    "asistencia_minutos": "Asistencia y minutos",
+    "competicion": "Competición"
   },
   "child": {
     "none": "No tienes ningún hijo en este club"
@@ -6183,7 +6184,8 @@
       "no_sanctions": "Sin sanciones.",
       "no_data": "Aún no hay datos del grupo de este equipo.",
       "not_linked": "Este equipo no está vinculado a la FFCV.",
-      "matches_banned": "{n, plural, one {# partido} other {# partidos}}"
+      "matches_banned": "{n, plural, one {# partido} other {# partidos}}",
+      "not_found": "No encontramos este equipo."
     },
     "cols": {
       "position": "Pos",

@@ -5203,7 +5203,8 @@
     "sesion_del_dia": "Sessió del dia",
     "partidos": "Partits",
     "informes": "Informes",
-    "asistencia_minutos": "Assistència i minuts"
+    "asistencia_minutos": "Assistència i minuts",
+    "competicion": "Competició"
   },
   "child": {
     "none": "No tens cap fill en este club"
@@ -6166,7 +6167,7 @@
     "empty": "No hi ha equips en la temporada activa.",
     "error": "No s'ha pogut carregar la competició. Torna-ho a provar d'ací a una estona.",
     "index": {
-      "position_points": "{posicion}é · {puntos, plural, one {# punt} other {# punts}}",
+      "position_points": "Pos. {posicion} · {puntos, plural, one {# punt} other {# punts}}",
       "not_in_standings": "No apareix en la classificació",
       "no_data": "Encara no hi ha dades del seu grup",
       "not_linked": "No està vinculat a la FFCV",
@@ -6183,7 +6184,8 @@
       "no_sanctions": "Sense sancions.",
       "no_data": "Encara no hi ha dades del grup d'este equip.",
       "not_linked": "Este equip no està vinculat a la FFCV.",
-      "matches_banned": "{n, plural, one {# partit} other {# partits}}"
+      "matches_banned": "{n, plural, one {# partit} other {# partits}}",
+      "not_found": "No trobem este equip."
     },
     "cols": {
       "position": "Pos",
