@@ -110,6 +110,8 @@ describe('teamIdValido', () => {
 
   it('lo que rompería la clave de caché (o no es un uuid) se trata como ausente', () => {
     expect(teamIdValido('abc:def')).toBeNull();
+    // Un uuid bueno con algo pegado sigue rompiendo la clave: tiene que ser ENTERO.
+    expect(teamIdValido(`${TEAM}:x`)).toBeNull();
     expect(teamIdValido('../x')).toBeNull();
     expect(teamIdValido('')).toBeNull();
     expect(teamIdValido(undefined)).toBeNull();
