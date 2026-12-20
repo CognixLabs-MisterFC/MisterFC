@@ -5,7 +5,8 @@ import type { Database } from '../../supabase/types';
  * Un Supabase en memoria que APLICA los filtros que se le piden (`eq`, `in`, `or` con
  * `col.in.(…)`, `order`, `range`, `maybeSingle`). Así un test que olvida un filtro en la
  * consulta lo ve en el resultado, no solo en un registro de llamadas. Además apunta cada
- * consulta para poder afirmar sobre ella.
+ * consulta para poder afirmar sobre ella. Y devuelve SOLO las columnas del `select`, como
+ * PostgREST: una columna que la consulta no pide no llega, aunque esté en la fila del test.
  */
 type Fila = Record<string, unknown>;
 
@@ -27,6 +28,11 @@ export function dobleSupabase(opciones: {
     const condiciones: ((f: Fila) => boolean)[] = [];
     const orden: string[] = [];
     let unica = false;
+    let columnas: string[] | null = null;
+    const proyectar = (f: Fila): Fila =>
+      columnas === null
+        ? f
+        : Object.fromEntries(columnas.filter((c) => c in f).map((c) => [c, f[c]]));
 
     const resolver = () => {
       const error = opciones.errores?.[tabla];
@@ -45,13 +51,18 @@ export function dobleSupabase(opciones: {
       if (consulta.rango) filas = filas.slice(consulta.rango[0], consulta.rango[1] + 1);
       if (unica) {
         if (filas.length > 1) return { data: null, error: { message: 'más de una fila' } };
-        return { data: filas[0] ?? null, error: null };
+        const f = filas[0];
+        return { data: f === undefined ? null : proyectar(f), error: null };
       }
-      return { data: filas, error: null };
+      return { data: filas.map(proyectar), error: null };
     };
 
     const q = {
-      select: () => q,
+      select: (cols?: string) => {
+        columnas =
+          cols === undefined || cols.trim() === '*' ? null : cols.split(',').map((c) => c.trim());
+        return q;
+      },
       eq: (col: string, v: unknown) => {
         consulta.filtros.push(`${col}=${String(v)}`);
         condiciones.push((f) => f[col] === v);

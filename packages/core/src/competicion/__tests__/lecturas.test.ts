@@ -197,6 +197,7 @@ describe('leerVistaDeEquipoFromClient', () => {
         sanctioned_on: '2026-10-05',
         matches_banned: 2,
         reason: null,
+        round: 4,
       },
       {
         id: 's2',
@@ -234,7 +235,7 @@ describe('leerVistaDeEquipoFromClient', () => {
       ['7001'],
       ['7002'],
     ]);
-    expect(r.datos.sanciones.map((s) => s.person_name)).toEqual(['Uno']);
+    expect(r.datos.sanciones.map((s) => [s.person_name, s.round])).toEqual([['Uno', 4]]);
     expect(consultas.find((c) => c.tabla === 'ffcv_group_sanctions')?.filtros).toEqual([
       'group_id=g1',
       'team_code=9001',

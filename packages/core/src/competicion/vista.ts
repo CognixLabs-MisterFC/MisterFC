@@ -44,7 +44,14 @@ export type FilaDeClasificacion = Pick<
 
 export type SancionDeGrupo = Pick<
   Tables<'ffcv_group_sanctions'>,
-  'id' | 'team_code' | 'person_kind' | 'person_name' | 'sanctioned_on' | 'matches_banned' | 'reason'
+  | 'id'
+  | 'team_code'
+  | 'person_kind'
+  | 'person_name'
+  | 'sanctioned_on'
+  | 'matches_banned'
+  | 'reason'
+  | 'round'
 >;
 
 /** El grupo de la FFCV en el que juega un equipo: los tres códigos juntos. */
