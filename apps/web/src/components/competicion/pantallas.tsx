@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { ArrowLeft, Trophy } from 'lucide-react';
+import { pestanaDeCompeticion } from '@misterfc/core';
 import { Link } from '@/i18n/navigation';
 import { Button } from '@/components/ui/button';
 import {
@@ -48,11 +49,16 @@ export async function PantallaEquipoCompeticion({
   teamId,
   basePath,
   locale,
+  tab,
+  jornada,
 }: {
   clubId: string;
   teamId: string;
   basePath: string;
   locale: string;
+  /** `?tab=` y `?jornada=` de la URL, tal cual llegan. */
+  tab: string | string[] | undefined;
+  jornada: string | string[] | undefined;
 }) {
   const t = await getTranslations('competicion');
   const lectura = await loadVistaCompeticion(clubId, teamId);
@@ -70,11 +76,26 @@ export async function PantallaEquipoCompeticion({
       {lectura.ok ? (
         <>
           <h1 className="text-3xl font-bold tracking-tight">{lectura.datos.equipo.nombre}</h1>
-          <VistaEquipoCompeticion vista={lectura.datos} locale={locale} />
+          <VistaEquipoCompeticion
+            vista={lectura.datos}
+            locale={locale}
+            pestana={pestanaDeCompeticion(primero(tab))}
+            jornadaPedida={numeroDeJornada(primero(jornada))}
+          />
         </>
       ) : (
         <ErrorCompeticion />
       )}
     </div>
   );
+}
+
+/** Un parámetro de la URL repetido (`?tab=a&tab=b`) se toma por el primero. */
+function primero(v: string | string[] | undefined): string | undefined {
+  return Array.isArray(v) ? v[0] : v;
+}
+
+/** `?jornada=` como número, o null si no es un entero positivo. */
+function numeroDeJornada(v: string | undefined): number | null {
+  return v !== undefined && /^[1-9]\d{0,3}$/.test(v) ? Number(v) : null;
 }

@@ -6166,6 +6166,12 @@
     "back": "Back to Competition",
     "empty": "There are no teams in the active season.",
     "error": "The competition could not be loaded. Please try again in a while.",
+    "tabs": {
+      "clasificacion": "Standings",
+      "calendario": "Fixtures",
+      "resultados": "Results",
+      "sanciones": "Sanctions"
+    },
     "index": {
       "position_points": "Pos. {posicion} · {puntos, plural, one {# point} other {# points}}",
       "not_in_standings": "Not in the standings",
@@ -6185,7 +6191,19 @@
       "no_data": "No data from this team's group yet.",
       "not_linked": "This team is not linked to the FFCV.",
       "matches_banned": "{n, plural, one {# match} other {# matches}}",
-      "not_found": "We couldn't find this team."
+      "not_found": "We couldn't find this team.",
+      "round_short": "MD{n}",
+      "home": "Home",
+      "away": "Away",
+      "no_team_matches": "No matches for this team yet.",
+      "previous_round": "Previous matchday",
+      "next_round": "Next matchday",
+      "rounds_nav": "Matchdays",
+      "filter_round": "Filter by matchday",
+      "filter_person": "Filter by person",
+      "all_rounds": "All matchdays",
+      "all_people": "Everyone",
+      "no_sanctions_filtered": "No sanctions match these filters."
     },
     "cols": {
       "position": "Pos",

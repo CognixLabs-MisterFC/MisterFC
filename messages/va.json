@@ -6166,6 +6166,12 @@
     "back": "Tornar a Competició",
     "empty": "No hi ha equips en la temporada activa.",
     "error": "No s'ha pogut carregar la competició. Torna-ho a provar d'ací a una estona.",
+    "tabs": {
+      "clasificacion": "Classificació",
+      "calendario": "Calendari",
+      "resultados": "Resultats",
+      "sanciones": "Sancions"
+    },
     "index": {
       "position_points": "Pos. {posicion} · {puntos, plural, one {# punt} other {# punts}}",
       "not_in_standings": "No apareix en la classificació",
@@ -6185,7 +6191,19 @@
       "no_data": "Encara no hi ha dades del grup d'este equip.",
       "not_linked": "Este equip no està vinculat a la FFCV.",
       "matches_banned": "{n, plural, one {# partit} other {# partits}}",
-      "not_found": "No trobem este equip."
+      "not_found": "No trobem este equip.",
+      "round_short": "J{n}",
+      "home": "Local",
+      "away": "Visitant",
+      "no_team_matches": "Encara no hi ha partits d'este equip.",
+      "previous_round": "Jornada anterior",
+      "next_round": "Jornada següent",
+      "rounds_nav": "Jornades",
+      "filter_round": "Filtrar per jornada",
+      "filter_person": "Filtrar per persona",
+      "all_rounds": "Totes les jornades",
+      "all_people": "Totes les persones",
+      "no_sanctions_filtered": "Cap sanció amb estos filtres."
     },
     "cols": {
       "position": "Pos",
