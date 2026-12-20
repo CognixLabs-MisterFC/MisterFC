@@ -6181,9 +6181,6 @@
       "vs_away": "a {rival}"
     },
     "team": {
-      "standings": "Classificació",
-      "rounds": "Resultats per jornada",
-      "sanctions": "Sancions",
       "round": "Jornada {n}",
       "no_standings": "Encara no hi ha classificació d'este grup.",
       "no_matches": "Encara no hi ha partits d'este grup.",

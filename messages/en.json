@@ -6181,9 +6181,6 @@
       "vs_away": "at {rival}"
     },
     "team": {
-      "standings": "Standings",
-      "rounds": "Results by matchday",
-      "sanctions": "Sanctions",
       "round": "Matchday {n}",
       "no_standings": "No standings for this group yet.",
       "no_matches": "No matches for this group yet.",
