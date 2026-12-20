@@ -14,9 +14,10 @@
 --   G · D2  PROVISIONAL-J4-2  J4  Doble L                  – Doble V     (D1 y D2: repetidos)
 --   G · P5  PROVISIONAL-J6-1  J6  Solo L                   – Solo V
 --   G2· Q1  PROVISIONAL-J1-1  J1  Mismo Local              – Mismo Visitante
+--   G2· Q2  9999 (acta REAL)  J1  Otro L                   – Otro V
 --
 -- Casos:
---   T1. CONTROL POSITIVO: el actor es superadmin y el montaje está (G: 7 partidos, G2: 1).
+--   T1. CONTROL POSITIVO: el actor es superadmin y el montaje está (G: 7 partidos, G2: 2).
 --   T2. Por NOMBRE NORMALIZADO: acta 8002, J1, el local trae código (P2 no) y los nombres
 --       vienen en mayúsculas, con tilde y con espacios de más → 'por_jornada'. Es P2 (mismo
 --       id) con el acta 8002, el código y los goles nuevos; G sigue con 7.
@@ -29,7 +30,9 @@
 --   T7. Jornada y lado cuentan: P3 en la J5 → 'creado'; P3 con local y visitante
 --       cambiados → 'creado'. Y el ancla: P3 tal cual → 'por_jornada', así que los dos
 --       'creado' no eran porque P3 no emparejase con nada.
---   T8. Dentro del GRUPO: en G, los equipos de Q1 (que es de G2) → 'creado'; Q1 no cambia.
+--   T8. Dentro del GRUPO, en los dos pasos: en G, los equipos de Q1 (que es de G2) →
+--       'creado' y Q1 no cambia; en G, el acta 9999 (la de Q2, de G2) → 'creado' y Q2 no
+--       cambia.
 --   T9. Dos provisionales emparejan (D1 y D2) → 21000; los dos siguen provisionales y G no
 --       crece.
 --   T10. El director de A, que LEE G, no guarda: con los equipos de P5 → 42501. Sin la
@@ -87,13 +90,15 @@ begin
     ('c0e77000-0000-4000-8000-000000000008', 'c0e76000-0000-4000-8000-000000000001', 'PROVISIONAL-J6-1', 6, '2026-11-21',
      null, 'Solo L', null, 'Solo V', 1, 0, 'jugado'),
     ('c0e77000-0000-4000-8000-000000000007', 'c0e76000-0000-4000-8000-000000000002', 'PROVISIONAL-J1-1', 1, '2026-10-17',
-     null, 'Mismo Local', null, 'Mismo Visitante', 0, 0, 'jugado');
+     null, 'Mismo Local', null, 'Mismo Visitante', 0, 0, 'jugado'),
+    ('c0e77000-0000-4000-8000-000000000009', 'c0e76000-0000-4000-8000-000000000002', '9999', 1, '2026-10-17',
+     null, 'Otro L', null, 'Otro V', 0, 0, 'jugado');
   get diagnostics n = row_count;
-  if n <> 8 then raise exception 'FAIL[T1]: debían entrar 8 partidos (filas=%)', n; end if;
+  if n <> 9 then raise exception 'FAIL[T1]: debían entrar 9 partidos (filas=%)', n; end if;
 
   select count(*) into n from public.ffcv_group_matches where group_id = 'c0e76000-0000-4000-8000-000000000001';
   if n <> 7 then raise exception 'FAIL[T1]: G debía tener 7 partidos (tiene %)', n; end if;
-  raise notice 'T1 ok: superadmin; G con 7 partidos y G2 con 1';
+  raise notice 'T1 ok: superadmin; G con 7 partidos y G2 con 2';
 end $$;
 
 -- ══════════ T2 · por nombre normalizado ══════════
@@ -198,7 +203,13 @@ begin
   if r is distinct from 'creado' then raise exception 'FAIL[T8]: el provisional de G2 no es de G (devolvió %)', r; end if;
   select acta_code into a from public.ffcv_group_matches where id = 'c0e77000-0000-4000-8000-000000000007';
   if a <> 'PROVISIONAL-J1-1' then raise exception 'FAIL[T8]: Q1 (G2) no debía cambiar (acta %)', a; end if;
-  raise notice 'T8 ok: un provisional de otro grupo no se toca';
+
+  r := public.ffcv_guardar_partido('c0e76000-0000-4000-8000-000000000001', '9999', 7, null, null,
+         null, 'Nuevo L', null, 'Nuevo V', null, null, 'pendiente');
+  if r is distinct from 'creado' then raise exception 'FAIL[T8]: el acta 9999 de G2 no es de G (devolvió %)', r; end if;
+  select home_team_name into a from public.ffcv_group_matches where id = 'c0e77000-0000-4000-8000-000000000009';
+  if a <> 'Otro L' then raise exception 'FAIL[T8]: Q2 (G2) no debía cambiar (local %)', a; end if;
+  raise notice 'T8 ok: ni un provisional ni un acta de otro grupo se tocan';
 end $$;
 
 -- ══════════ T9 · dos provisionales emparejan: lanza y no toca nada ══════════
