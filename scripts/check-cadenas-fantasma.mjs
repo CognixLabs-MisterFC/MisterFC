@@ -65,6 +65,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import ts from 'typescript';
+
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 
 /**
@@ -268,6 +270,194 @@ for (const rel of FUENTES) {
   }
 }
 
+// ── Claves relativas a un namespace ──────────────────────────────────────────
+/**
+ * CUARTA MEDIDA. La primera solo mira literales cuyo primer segmento es un namespace de
+ * primer nivel, y da por buena cualquier ruta parcial que sea el final de ALGUNA hoja.
+ * Así que `t('tabs.sanciones')` bajo `useTranslations('competicion')` no se miraba: si
+ * faltaba en los tres idiomas salía en crudo y el guard seguía en verde.
+ *
+ * Aquí se resuelve de verdad: se lee cada fichero con el parser de TypeScript, se sigue
+ * qué variable es un traductor y con qué namespace (`const t = useTranslations('ns')`,
+ * `await getTranslations('ns')` o `getTranslations({ namespace: 'ns' })`), respetando
+ * los ámbitos, y cada `t('lit')` / `t.rich` / `t.markup` tiene que ser una HOJA en
+ * `ns.lit` (`t.raw` puede pedir también una rama). El literal puede ir en un ternario:
+ * se miran las dos ramas.
+ *
+ * NO VE, y no acusa: claves construidas (`t(\`a.${b}\`)`, `t(variable)`), traductores
+ * que llegan por parámetro o por prop, y `t.has(...)`, que pregunta justo si existe.
+ */
+const SCRIPT_KIND = {
+  '.ts': ts.ScriptKind.TS,
+  '.tsx': ts.ScriptKind.TSX,
+  '.mjs': ts.ScriptKind.JS,
+  '.js': ts.ScriptKind.JS,
+};
+const METODOS_HOJA = new Set(['rich', 'markup']);
+const SIN_TRADUCTOR = Symbol('sin-traductor');
+
+const relativasFantasma = new Map(); // clave completa → Set(fichero:línea)
+let relativasResueltas = 0;
+
+/** Namespace de una llamada a use/getTranslations, o undefined si no lo es. */
+function namespaceDe(expr) {
+  let e = expr;
+  while (e && (ts.isAwaitExpression(e) || ts.isParenthesizedExpression(e))) e = e.expression;
+  if (!e || !ts.isCallExpression(e) || !ts.isIdentifier(e.expression)) return undefined;
+  if (e.expression.text !== 'useTranslations' && e.expression.text !== 'getTranslations') {
+    return undefined;
+  }
+  const [arg] = e.arguments;
+  if (!arg) return '';
+  if (ts.isStringLiteralLike(arg)) return arg.text;
+  if (ts.isObjectLiteralExpression(arg)) {
+    // `{ locale, namespace }` abreviado, o un `...opciones`, traen un namespace que no
+    // se ve aquí: no se resuelve, en vez de tomarlo por la raíz y acusar en falso.
+    const p = arg.properties.find((x) => x.name?.getText() === 'namespace');
+    if (!p) {
+      return arg.properties.some((x) => ts.isSpreadAssignment(x)) ? SIN_TRADUCTOR : '';
+    }
+    return ts.isPropertyAssignment(p) && ts.isStringLiteralLike(p.initializer)
+      ? p.initializer.text
+      : SIN_TRADUCTOR;
+  }
+  return SIN_TRADUCTOR; // namespace calculado: no se puede resolver
+}
+
+/** Los literales que puede valer un argumento: él mismo o las ramas de un ternario. */
+function literalesDe(arg) {
+  if (!arg) return [];
+  if (ts.isStringLiteralLike(arg)) return [arg.text];
+  if (ts.isParenthesizedExpression(arg)) return literalesDe(arg.expression);
+  if (ts.isConditionalExpression(arg)) {
+    return [...literalesDe(arg.whenTrue), ...literalesDe(arg.whenFalse)];
+  }
+  return [];
+}
+
+/** Nombres que declara un enlace (`a`, `{ a, b: c }`, `[a, ...b]`). */
+function nombresDe(nombre, acc = []) {
+  if (ts.isIdentifier(nombre)) acc.push(nombre.text);
+  else if (ts.isObjectBindingPattern(nombre) || ts.isArrayBindingPattern(nombre)) {
+    for (const el of nombre.elements) if (ts.isBindingElement(el)) nombresDe(el.name, acc);
+  }
+  return acc;
+}
+
+/**
+ * Lo que un ámbito declara al abrirse, ANTES de recorrer su cuerpo: así un `t(...)` dentro
+ * de una función escrita antes del `const t` del mismo bloque también se resuelve.
+ */
+function declaraciones(nodo) {
+  const ambito = new Map();
+  if (ts.isFunctionLike(nodo)) {
+    for (const p of nodo.parameters) {
+      for (const n of nombresDe(p.name)) ambito.set(n, SIN_TRADUCTOR);
+    }
+  }
+  const sentencias =
+    ts.isSourceFile(nodo) || ts.isBlock(nodo) || ts.isModuleBlock(nodo)
+      ? nodo.statements
+      : ts.isCaseClause(nodo) || ts.isDefaultClause(nodo)
+        ? nodo.statements
+        : [];
+  for (const s of sentencias) {
+    if (ts.isVariableStatement(s)) {
+      for (const d of s.declarationList.declarations) {
+        const ns = ts.isIdentifier(d.name) ? namespaceDe(d.initializer) : undefined;
+        for (const n of nombresDe(d.name)) ambito.set(n, ns ?? SIN_TRADUCTOR);
+      }
+    } else if ((ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s)) && s.name) {
+      ambito.set(s.name.text, SIN_TRADUCTOR);
+    }
+  }
+  return ambito;
+}
+
+function buscaTraductor(pila, nombre) {
+  for (let i = pila.length - 1; i >= 0; i--) {
+    if (pila[i].has(nombre)) return pila[i].get(nombre);
+  }
+  return SIN_TRADUCTOR;
+}
+
+for (const rel of FUENTES) {
+  const ext = rel.slice(rel.lastIndexOf('.'));
+  const kind = SCRIPT_KIND[ext];
+  if (kind === undefined) continue;
+  const txt = readFileSync(join(ROOT, rel), 'utf8');
+  if (!/(?:use|get)Translations\(/.test(txt)) continue;
+  const sf = ts.createSourceFile(rel, txt, ts.ScriptTarget.Latest, true, kind);
+  const pila = [];
+
+  const visita = (nodo) => {
+    const abre =
+      ts.isSourceFile(nodo) ||
+      ts.isBlock(nodo) ||
+      ts.isModuleBlock(nodo) ||
+      ts.isCaseClause(nodo) ||
+      ts.isDefaultClause(nodo) ||
+      ts.isFunctionLike(nodo);
+    if (abre) pila.push(declaraciones(nodo));
+
+    // Un `for (const t of …)` o un `catch (t)` también tapan al traductor de fuera.
+    if (
+      (ts.isForOfStatement(nodo) || ts.isForInStatement(nodo) || ts.isForStatement(nodo)) &&
+      nodo.initializer &&
+      ts.isVariableDeclarationList(nodo.initializer)
+    ) {
+      const ambito = new Map();
+      for (const d of nodo.initializer.declarations) {
+        for (const n of nombresDe(d.name)) ambito.set(n, SIN_TRADUCTOR);
+      }
+      pila.push(ambito);
+      ts.forEachChild(nodo, visita);
+      pila.pop();
+      if (abre) pila.pop();
+      return;
+    }
+    if (ts.isCatchClause(nodo) && nodo.variableDeclaration) {
+      pila.push(new Map(nombresDe(nodo.variableDeclaration.name).map((n) => [n, SIN_TRADUCTOR])));
+      ts.forEachChild(nodo, visita);
+      pila.pop();
+      if (abre) pila.pop();
+      return;
+    }
+
+    if (ts.isCallExpression(nodo)) {
+      const callee = nodo.expression;
+      let nombre;
+      let admiteRama = false;
+      if (ts.isIdentifier(callee)) nombre = callee.text;
+      else if (
+        ts.isPropertyAccessExpression(callee) &&
+        ts.isIdentifier(callee.expression) &&
+        (METODOS_HOJA.has(callee.name.text) || callee.name.text === 'raw')
+      ) {
+        nombre = callee.expression.text;
+        admiteRama = callee.name.text === 'raw';
+      }
+      const ns = nombre === undefined ? SIN_TRADUCTOR : buscaTraductor(pila, nombre);
+      if (typeof ns === 'string') {
+        for (const clave of literalesDe(nodo.arguments[0])) {
+          const completa = ns === '' ? clave : `${ns}.${clave}`;
+          if (HOJAS.has(completa) || (admiteRama && RAMAS.has(completa))) {
+            relativasResueltas++;
+            continue;
+          }
+          const linea = sf.getLineAndCharacterOfPosition(nodo.getStart(sf)).line + 1;
+          if (!relativasFantasma.has(completa)) relativasFantasma.set(completa, new Set());
+          relativasFantasma.get(completa).add(`${rel}:${linea}`);
+        }
+      }
+    }
+
+    ts.forEachChild(nodo, visita);
+    if (abre) pila.pop();
+  };
+  visita(sf);
+}
+
 // ── Veredicto ────────────────────────────────────────────────────────────────
 const errores = [];
 
@@ -282,6 +472,12 @@ if (literalesResueltos < 500) {
   errores.push(
     `barrido roto: solo ${literalesResueltos} literales con forma de clave resueltos ` +
       `(esperados >500). Si el lector no los ve, tampoco ve los que faltan.`,
+  );
+}
+if (relativasResueltas < 2000) {
+  errores.push(
+    `barrido roto: solo ${relativasResueltas} claves relativas resueltas (esperadas >2000). ` +
+      `Revisa cómo se sigue a los traductores (useTranslations/getTranslations).`,
   );
 }
 if (nsResueltos < 100) {
@@ -340,6 +536,16 @@ if (resucitadas.length > 0) {
   );
 }
 
+const relativas = [...relativasFantasma.keys()].sort();
+if (relativas.length > 0) {
+  errores.push(
+    `${relativas.length} clave(s) pedidas bajo un namespace (\`t('x')\` con ` +
+      `\`useTranslations('ns')\`) que el catálogo NO tiene: salen en crudo. Créalas en ` +
+      `los tres idiomas o corrige la clave:\n` +
+      relativas.map((k) => `    ${k}  @ ${[...relativasFantasma.get(k)].join(', ')}`).join('\n'),
+  );
+}
+
 const nsMalos = [...nsFantasmas.keys()].sort();
 if (nsMalos.length > 0) {
   errores.push(
@@ -358,6 +564,7 @@ if (errores.length > 0) {
 console.log(
   `✓ check:cadenas-fantasma — ${HOJAS.size} hojas en 2 catálogos, ${FUENTES.length} ` +
     `ficheros; ${literalesResueltos} literales y ${nsResueltos} namespaces resueltos, ` +
+    `${relativasResueltas} claves relativas a un namespace resueltas, ` +
     `${EXCEPCIONES.length} excepciones declaradas; ninguna clave fantasma y los tres ` +
     `idiomas a la par.`,
 );

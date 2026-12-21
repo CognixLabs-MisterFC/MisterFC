@@ -4255,7 +4255,8 @@
       "description": "Description",
       "description_ph": "How to run the play…",
       "strategy_type": "Strategy type",
-      "strategy_type_ph": "Choose the type"
+      "strategy_type_ph": "Choose the type",
+      "signal": "Signal"
     },
     "frames": {
       "title": "Frames",
