@@ -8,6 +8,7 @@ import {
   jornadaInicial,
   opcionesDeSanciones,
   PESTANAS_DE_COMPETICION,
+  pestanaDeCompeticion,
   teamScopedCacheKey,
   type FilaDelIndice,
   type FiltroDeSanciones,
@@ -150,20 +151,36 @@ function Indice({ area, clubId }: { area: ChromeArea; clubId: string | null }) {
 
 // ── Equipo ─────────────────────────────────────────────────────────────────────
 
-export function CompeticionEquipoScreen({ teamId }: { teamId: string | null }) {
-  return <Equipo clubId={useClubActivo()} teamId={teamId} />;
+/** `tab` (?tab de la ruta): la pestaña con la que abre; la usa el aviso de sanción. */
+export function CompeticionEquipoScreen({
+  teamId,
+  tab,
+}: {
+  teamId: string | null;
+  tab?: string | null;
+}) {
+  return <Equipo clubId={useClubActivo()} teamId={teamId} tab={tab ?? null} />;
 }
 
 export function CompeticionEquipoSeguidorScreen({ teamId }: { teamId: string | null }) {
   return <Equipo clubId={useClubDelSeguido()} teamId={teamId} />;
 }
 
-function Equipo({ clubId, teamId: teamIdCrudo }: { clubId: string | null; teamId: string | null }) {
+function Equipo({
+  clubId,
+  teamId: teamIdCrudo,
+  tab = null,
+}: {
+  clubId: string | null;
+  teamId: string | null;
+  tab?: string | null;
+}) {
   const t = useTranslations('');
   const { theme } = useApp();
   const accent = theme?.color ?? BRAND.navy;
-  // Abre en Clasificación; la pestaña no se guarda entre visitas.
-  const [pestana, setPestana] = useState<PestanaDeCompeticion>('clasificacion');
+  // Abre en la pestaña que pide la ruta (el aviso de sanción pide Sanciones) o en
+  // Clasificación; la pestaña no se guarda entre visitas.
+  const [pestana, setPestana] = useState<PestanaDeCompeticion>(() => pestanaDeCompeticion(tab));
   // El teamId llega por la URL y va a la clave de caché, que solo admite [A-Za-z0-9_.-]
   // (lanza si no): uno que no sea un uuid se trata como ausente → «no encontrado».
   const teamId = teamIdValido(teamIdCrudo);

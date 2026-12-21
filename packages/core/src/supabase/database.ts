@@ -5942,6 +5942,7 @@ export type Database = {
         | "tutor_unlinked"
         | "subscription_expiring"
         | "image_consent_revoked"
+        | "ffcv_sanction_new"
       transport_mode: "club" | "individual" | "mixed"
     }
     CompositeTypes: {
@@ -6130,6 +6131,7 @@ export const Constants = {
         "tutor_unlinked",
         "subscription_expiring",
         "image_consent_revoked",
+        "ffcv_sanction_new",
       ],
       transport_mode: ["club", "individual", "mixed"],
     },

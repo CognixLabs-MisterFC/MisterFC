@@ -27,6 +27,7 @@ import {
   Clapperboard,
   CreditCard,
   FileText,
+  Gavel,
   Goal,
   ImageOff,
   Megaphone,
@@ -36,6 +37,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  ffcvSanctionWebPath,
   notificationFeedText,
   imageConsentPlayerOf,
   withImageConsentPlayerName,
@@ -131,6 +133,8 @@ function iconFor(type: string): ComponentType<{ className?: string }> {
       return Users;
     case 'subscription_expiring':
       return CreditCard;
+    case 'ffcv_sanction_new':
+      return Gavel;
     default:
       return Bell;
   }
@@ -237,6 +241,10 @@ function hrefFor(type: string, payload: Record<string, unknown> | null): string 
       derived = id ? `/jugadores/${id}` : null;
       break;
     }
+    case 'ffcv_sanction_new':
+      // Competición — a la pantalla del equipo, en la pestaña Sanciones.
+      derived = ffcvSanctionWebPath(payload);
+      break;
     case 'subscription_expiring':
       // SU-6b — a propósito SIN destino. `/suscripcion` rebota a quien todavía tiene
       // acceso (es el muro, y el muro solo es alcanzable estando bloqueado), y la

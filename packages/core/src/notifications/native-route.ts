@@ -18,6 +18,8 @@
  * (el listado).
  */
 
+import { FFCV_SANCTION_TAB } from './ffcv-sanction';
+
 /** Destino nativo: ruta de expo-router + params opcionales (id del recurso). */
 export type NativeRouteTarget = {
   pathname: string;
@@ -49,6 +51,10 @@ const SCREEN_FOR_TYPE: Record<string, string> = {
   goal: 'directos',
   play_published: 'mi-equipo',
   development_report_published: 'mi-informe',
+  // Competición — la pantalla del equipo, en la pestaña Sanciones (ver
+  // PARAMS_FOR_TYPE). Existe en staff y en dirección, que es donde está el cuerpo
+  // técnico que recibe el aviso.
+  ffcv_sanction_new: 'competicion-equipo',
 };
 
 /**
@@ -84,6 +90,17 @@ const PRIMARY_ID_KEY_FOR_TYPE: Record<string, string> = {
   goal: 'event_id',
   play_published: 'play_id',
   development_report_published: 'development_report_id',
+  ffcv_sanction_new: 'team_id',
+};
+
+/**
+ * Params de la ruta para los tipos cuya pantalla NO toma `id`. `competicion-equipo`
+ * lee `teamId` (y `tab`, la pestaña con la que abre). Un tipo de aquí SIN id del
+ * recurso no tiene destino honesto (la pantalla del equipo sin equipo no es nada) →
+ * Inicio del área.
+ */
+const PARAMS_FOR_TYPE: Record<string, (id: string) => Record<string, string>> = {
+  ffcv_sanction_new: (id) => ({ teamId: id, tab: FFCV_SANCTION_TAB }),
 };
 
 /**
@@ -129,6 +146,8 @@ export function nativeHrefForNotification(
   }
   const pathname = `/${areaSegment}/${screen}`;
   const id = resourceIdForNotification(type, data);
+  const params = PARAMS_FOR_TYPE[type];
+  if (params) return id ? { pathname, params: params(id) } : { pathname: `/${areaSegment}` };
   return id ? { pathname, params: { id } } : { pathname };
 }
 

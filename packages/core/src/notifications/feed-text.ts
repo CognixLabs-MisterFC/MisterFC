@@ -191,6 +191,15 @@ export function notificationFeedText(
     }
     case 'evaluation_campaign_launched':
       return t('evaluation_campaign_launched');
+    case 'ffcv_sanction_new': {
+      // Competición — una sanción nueva de la FFCV en un equipo del que eres cuerpo
+      // técnico. Nombre y equipo vienen en el payload (los escribe la base).
+      const person = str(p, 'person_name');
+      const team = str(p, 'team_name');
+      return person && team
+        ? t('ffcv_sanction_new_named', { person, team })
+        : t('ffcv_sanction_new');
+    }
     case 'goal':
       return t('goal');
     case 'subscription_expiring': {
