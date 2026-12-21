@@ -20,11 +20,17 @@
  */
 
 import * as Sentry from '@sentry/nextjs';
+import { hasLocale } from 'next-intl';
+import { getTranslations } from 'next-intl/server';
 import {
   createSupabaseAdminClient,
+  ffcvSanctionPushText,
+  ffcvSanctionWebPath,
   perishablePushTypes,
   pushRowIsStale,
+  type FfcvSanctionTranslate,
 } from '@misterfc/core';
+import { routing, type AppLocale } from '@/i18n/routing';
 
 export type DrainResult = {
   scanned: number;
@@ -78,6 +84,14 @@ export async function drainPushQueue(
 
   const ahora = Date.now();
 
+  // El aviso de SANCIÓN NUEVA no trae la frase hecha: se compone aquí, en el idioma de
+  // quien lo RECIBE (lo escribe la base, que no sabe de idiomas). Una sola lectura de
+  // `profiles` para todas las filas de sanción de esta pasada.
+  const idiomas = await idiomasDeQuienRecibe(
+    supabase,
+    pendings.filter((r) => r.type === 'ffcv_sanction_new').map((r) => r.user_id),
+  );
+
   for (const row of pendings) {
     // CADUCIDAD EN LA COLA (mitad de abajo de la frescura del gol; la de arriba está
     // en el trigger `notify_goal`, que decide si la fila se crea midiendo el reloj del
@@ -93,10 +107,20 @@ export async function drainPushQueue(
       continue;
     }
 
-    const payload = pushPayloadFromNotificationRow({
+    let payload = pushPayloadFromNotificationRow({
       payload: row.payload,
       type: row.type,
     });
+    if (row.type === 'ffcv_sanction_new') {
+      const locale = idiomas.get(row.user_id) ?? routing.defaultLocale;
+      payload = {
+        ...payload,
+        ...(await pushDeSancion(locale, row.payload)),
+        // Una por sanción: con el `tag` del tipo, tres sanciones de la misma mañana se
+        // pisarían en el móvil y solo se vería la última.
+        tag: `ffcv_sanction_new:${row.id}`,
+      };
+    }
     try {
       // O2-4 — envío a web + expo. El `data` nativo sale de `row.payload` (para
       // el push, del `deep_link` se extrae el resource_id si lo hay).
@@ -137,4 +161,49 @@ export async function drainPushQueue(
   }
 
   return result;
+}
+
+/**
+ * El idioma de cada destinatario (`profiles.locale`), solo si es uno de la web.
+ *
+ * Si la lectura FALLA, se avisa a Sentry y el mapa sale vacío: esas filas se envían en
+ * el idioma por defecto. No se dejan en la cola, porque el drenador que las recoge es
+ * el de las 8:00 y una sanción que llega un día tarde es peor que una en castellano.
+ */
+async function idiomasDeQuienRecibe(
+  supabase: ReturnType<typeof createSupabaseAdminClient>,
+  userIds: string[],
+): Promise<Map<string, AppLocale>> {
+  const out = new Map<string, AppLocale>();
+  if (userIds.length === 0) return out;
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, locale')
+    .in('id', Array.from(new Set(userIds)));
+  if (error) {
+    Sentry.captureException(error, {
+      tags: { feature: 'notifications', step: 'push_locale' },
+    });
+    return out;
+  }
+  for (const r of data ?? []) {
+    if (hasLocale(routing.locales, r.locale)) out.set(r.id, r.locale);
+  }
+  return out;
+}
+
+/** Título, cuerpo y destino del push de una sanción nueva, en el idioma dado. */
+async function pushDeSancion(
+  locale: AppLocale,
+  rowPayload: unknown,
+): Promise<{ title: string; body: string; deep_link?: string }> {
+  const t = (await getTranslations({
+    locale,
+    namespace: 'competicion.aviso',
+  })) as unknown as FfcvSanctionTranslate;
+  const path = ffcvSanctionWebPath(rowPayload);
+  return {
+    ...ffcvSanctionPushText(t, rowPayload),
+    ...(path ? { deep_link: `/${locale}${path}` } : {}),
+  };
 }

@@ -21,6 +21,7 @@ export const NOTIFICATION_TYPES_LIST: ReadonlyArray<NotificationType> = [
   'match_callup_reminder',
   'training_reminder',
   'attendance_pending_reminder',
+  'ffcv_sanction_new',
 ];
 
 export const NOTIFICATION_CHANNELS_LIST: ReadonlyArray<NotificationChannel> = [

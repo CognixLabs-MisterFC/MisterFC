@@ -313,7 +313,9 @@
       "player_promoted_match": "Called up to play with a higher team",
       "player_promoted_match_named": "Called up to play with {team}",
       "subscription_expiring": "Your annual subscription is about to expire",
-      "subscription_expiring_billing_issue": "There is a problem with your subscription payment: check your payment method in the store"
+      "subscription_expiring_billing_issue": "There is a problem with your subscription payment: check your payment method in the store",
+      "ffcv_sanction_new": "New sanction in your team",
+      "ffcv_sanction_new_named": "New sanction in {team}: {person}"
     },
     "welcome": "Welcome to {club}",
     "your_role": "Your role here is {role}.",
@@ -3233,6 +3235,10 @@
       "attendance_pending_reminder": {
         "label": "Attendance pending",
         "description": "For coaches: alert if attendance is still unmarked."
+      },
+      "ffcv_sanction_new": {
+        "label": "New sanction",
+        "description": "For coaching staff: the federation sanctions someone in your team."
       }
     },
     "push_native": {
@@ -6242,6 +6248,11 @@
       "jugador": "Player",
       "entrenador": "Coach",
       "delegado": "Team delegate"
+    },
+    "aviso": {
+      "push_title": "New sanction · {team}",
+      "push_title_generic": "New sanction",
+      "push_body_matches": "{person}: {matches, plural, one {# match} other {# matches}}"
     }
   }
 }

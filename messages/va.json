@@ -313,7 +313,9 @@
       "player_promoted_match": "Convocat per a jugar amb un equip superior",
       "player_promoted_match_named": "Convocat per a jugar amb el {team}",
       "subscription_expiring": "La teua subscripció anual està a punt de véncer",
-      "subscription_expiring_billing_issue": "Hi ha un problema amb el cobrament de la teua subscripció: revisa el teu mètode de pagament en la botiga"
+      "subscription_expiring_billing_issue": "Hi ha un problema amb el cobrament de la teua subscripció: revisa el teu mètode de pagament en la botiga",
+      "ffcv_sanction_new": "Nova sanció en el teu equip",
+      "ffcv_sanction_new_named": "Nova sanció en {team}: {person}"
     },
     "welcome": "Benvingut a {club}",
     "your_role": "El teu rol ací és {role}.",
@@ -3233,6 +3235,10 @@
       "attendance_pending_reminder": {
         "label": "Assistència pendent",
         "description": "Per a entrenadors: avís si queden assistències per marcar."
+      },
+      "ffcv_sanction_new": {
+        "label": "Sanció nova",
+        "description": "Per al cos tècnic: la federació sanciona algú del teu equip."
       }
     },
     "push_native": {
@@ -6242,6 +6248,11 @@
       "jugador": "Jugador",
       "entrenador": "Entrenador",
       "delegado": "Delegat"
+    },
+    "aviso": {
+      "push_title": "Nova sanció · {team}",
+      "push_title_generic": "Nova sanció",
+      "push_body_matches": "{person}: {matches, plural, one {# partit} other {# partits}}"
     }
   }
 }

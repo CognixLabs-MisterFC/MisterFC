@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { directionFeedTarget, familyFeedTarget } from '@/notifications/feed-target';
+import { availableScreensFor } from '@/notifications/available-screens';
 
 /**
  * Imagen-2 — a dónde lleva el aviso de retirada del permiso de imagen en la app.
@@ -38,5 +39,40 @@ describe('dirección', () => {
 describe('familia y staff', () => {
   it('no navega: el área de staff no tiene ficha de jugador', () => {
     expect(familyFeedTarget(TYPE, { player_id: PLAYER, consent_type: 'image_internal' })).toBeNull();
+  });
+});
+
+/**
+ * Competición — el aviso de sanción nueva lleva a la pantalla del equipo, en la
+ * pestaña Sanciones, DENTRO del área de quien lo recibe (el cuerpo técnico: staff o,
+ * si es un director que está en el cuerpo técnico, dirección). Un destino en otra área
+ * rebotaría en el AreaGuard.
+ */
+describe('ffcv_sanction_new', () => {
+  const TEAM = 'b3f2c0d1-0000-4000-8000-0000000000aa';
+  const SANCION = 'ffcv_sanction_new';
+
+  it('staff (resolver compartido con familia): /staff/competicion-equipo con teamId y tab', () => {
+    expect(familyFeedTarget(SANCION, { team_id: TEAM, person_name: 'Pepe' })).toEqual({
+      pathname: '/staff/competicion-equipo',
+      params: { teamId: TEAM, tab: 'sanciones' },
+    });
+  });
+
+  it('dirección: /direction/competicion-equipo con teamId y tab', () => {
+    expect(directionFeedTarget(SANCION, { team_id: TEAM })).toEqual({
+      pathname: '/direction/competicion-equipo',
+      params: { teamId: TEAM, tab: 'sanciones' },
+    });
+  });
+
+  it('sin team_id no inventa destino', () => {
+    expect(familyFeedTarget(SANCION, {})).toBeNull();
+    expect(directionFeedTarget(SANCION, null)).toBeNull();
+  });
+
+  it('las dos áreas declaran la pantalla, o el push caería en el Inicio', () => {
+    expect(availableScreensFor('staff').has('competicion-equipo')).toBe(true);
+    expect(availableScreensFor('direction').has('competicion-equipo')).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { resourceIdForNotification } from '@misterfc/core';
+import { FFCV_SANCTION_TAB, ffcvSanctionTeamId, resourceIdForNotification } from '@misterfc/core';
 
 /**
  * Bloque A — Destino de navegación al TOCAR una fila de las listas del área de
@@ -55,6 +55,15 @@ export function familyFeedTarget(type: string, payload: unknown): FamilyTarget {
     case 'training_reminder':
       // Sin event_id en el payload → a la lista de Entrenamientos (Jose).
       return { pathname: '/family/entrenamientos' };
+    case 'ffcv_sanction_new': {
+      // Competición — a la pantalla del equipo, en la pestaña Sanciones. Va a `/staff`
+      // y no a `/family`: este resolver lo comparten familia y staff, y el aviso solo
+      // le llega al cuerpo técnico del equipo (nunca a una familia).
+      const teamId = ffcvSanctionTeamId(payload);
+      return teamId
+        ? { pathname: '/staff/competicion-equipo', params: { teamId, tab: FFCV_SANCTION_TAB } }
+        : null;
+    }
     // Imagen-2 — `image_consent_revoked` NO aparece aquí a proposito. Este resolver lo
     // usan familia y STAFF, y:
     //  · a familia no le llega nunca (el aviso va a la direccion del club y al cuerpo
@@ -120,6 +129,14 @@ export function directionFeedTarget(type: string, payload?: unknown): FamilyTarg
       const teams = data.teams;
       return Array.isArray(teams) && teams.length > 0
         ? { pathname: '/direction/cuerpo-tecnico' }
+        : null;
+    }
+    case 'ffcv_sanction_new': {
+      // Competición — el director que está en el cuerpo técnico de un equipo: a la
+      // pantalla del equipo, en la pestaña Sanciones, dentro de `/direction`.
+      const teamId = ffcvSanctionTeamId(payload);
+      return teamId
+        ? { pathname: '/direction/competicion-equipo', params: { teamId, tab: FFCV_SANCTION_TAB } }
         : null;
     }
     // `account_deletion_completed` solo le llega al superadmin de plataforma, y la
