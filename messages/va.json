@@ -4255,7 +4255,8 @@
       "description": "Descripció",
       "description_ph": "Com executar la jugada…",
       "strategy_type": "Tipus d’estratègia",
-      "strategy_type_ph": "Tria el tipus"
+      "strategy_type_ph": "Tria el tipus",
+      "signal": "Senya"
     },
     "frames": {
       "title": "Fotogrames",
